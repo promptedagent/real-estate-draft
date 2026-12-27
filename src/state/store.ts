@@ -19,6 +19,8 @@ export interface AppState {
   /** Loading progress from 0 to 1. */
   progress: number;
   ready: boolean;
+  /** The opening flight is low enough for the headline to stand on the sky. */
+  landing: boolean;
   introDone: boolean;
   /** The visitor does not want to wait for the opening flight. */
   skipIntro: boolean;
@@ -84,6 +86,7 @@ export const useApp = create<AppState>((set, get) => ({
   moving: false,
   progress: 0,
   ready: false,
+  landing: false,
   introDone: false,
   skipIntro: false,
   webgl: true,

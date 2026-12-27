@@ -1,5 +1,12 @@
 /* Hallmark · v2.0.0 · theme: custom · idea: "the page is the building: every row is a storey you can open" · vibe: "morning light, white walls, dark slabs" · genre: editorial · paper: warm ivory · accent: lit-window champagne · faces: Tenor Sans, Hanken Grotesk · hero: street-level view up the facade, headline on the open sky · nav: wordmark, four anchors, tools · footer: mark, disclaimer, credit · job: visit · posture: light/humanist-sans/warm */
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · weakest: H, the listing competed with the plan; the price is now the only large figure beside it */
+/* Hallmark · waive 39b · list rows · three amenities are rows that move the camera, each a place name with its line of text */
+/* Hallmark · waive 44a · anchored note · the disclaimer rests on the lower edge, headline and actions stand centred on open sky */
+/* Hallmark · waive 59 · full screens · hero ends where the street ends and the ivory sheet of floors begins right under it */
+/* Hallmark · waive 77 · live model · the remaining columns of both split sections show the building drawn behind the page */
+/* Hallmark · waive 80 · labelled plan · the drawing is the measured floor plan of A-301 and every room name on it opens the tour */
+/* Hallmark · dismissed 41 · the panel, the split sheet, the footer and the hero take their ink from the night tokens at :root */
+/* Hallmark · answered F4 · the lit row marks the room the visitor is standing in, it is a place and not a second action */
 @import './tokens.css';
 @import './base.css';
 @import './page.css';

@@ -95,7 +95,7 @@ function useDocument(): void {
   const { t, lang } = useTexts();
   const night = useApp((s) => s.night);
   const view = useApp((s) => s.view);
-  const intro = useApp((s) => (s.introDone ? 'done' : s.ready || s.skipIntro ? 'opening' : 'loading'));
+  const intro = useApp((s) => (s.introDone ? 'done' : s.landing ? 'landing' : s.ready || s.skipIntro ? 'opening' : 'loading'));
   useEffect(() => {
     const root = document.documentElement;
     root.lang = lang;

@@ -132,10 +132,10 @@ function Apartment() {
               <b>{area(tourUnit.area)}</b> {t.apartment.area}
             </span>
             <span>
-              <b>{tourUnit.bedrooms}</b> {t.apartment.bedrooms}
+              <b>{tourUnit.bedrooms}</b> {t.apartment.bedrooms(tourUnit.bedrooms)}
             </span>
             <span>
-              <b>{tourUnit.bathrooms}</b> {t.apartment.bathrooms}
+              <b>{tourUnit.bathrooms}</b> {t.apartment.bathrooms(tourUnit.bathrooms)}
             </span>
           </p>
           <ul className="features">

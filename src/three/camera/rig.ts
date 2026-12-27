@@ -171,6 +171,11 @@ class Rig {
     });
   }
 
+  /** Calls `fn` when the current flight has lasted this many seconds. */
+  during(seconds: number, fn: () => void): void {
+    this.flight?.call(fn, undefined, seconds);
+  }
+
   /** Jumps to the end of the current flight. */
   finish(): void {
     this.flight?.progress(1);

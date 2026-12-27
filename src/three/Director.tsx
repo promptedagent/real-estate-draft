@@ -41,6 +41,7 @@ function openScene(s: AppState): void {
   }
   rig.cut({ azimuth: target.azimuth + 0.95, elevation: 0.4, distance: 178, x: 0, y: 14, z: -6, fov: 30 });
   rig.orbitTo(target, 3.8, done, 'power3.inOut');
+  rig.during(2.2, () => useApp.getState().set({ landing: true }));
 }
 
 function toBuilding(s: AppState, from: AppState['view']): void {

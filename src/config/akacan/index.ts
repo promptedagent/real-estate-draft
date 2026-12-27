@@ -34,19 +34,19 @@ export const akacan: ProjectConfig = {
     {
       id: 'pool',
       title: { en: 'Outdoor pool', tr: 'Açık yüzme havuzu' },
-      text: { en: 'Beside the building, on the sunny side.', tr: 'Binanın yanında, güneşli tarafta.' },
+      text: { en: 'Beside the main building.', tr: 'Ana binanın yanında.' },
       camera: 'pool',
     },
     {
       id: 'security',
       title: { en: '24-hour security', tr: '24 saat güvenlik' },
-      text: { en: 'One gate from the street, watched day and night.', tr: 'Sokaktan tek giriş, gece gündüz görevli.' },
+      text: { en: 'One gate, watched day and night.', tr: 'Tek giriş, gece gündüz görevli.' },
       camera: 'gate',
     },
     {
       id: 'gym',
       title: { en: 'Gym', tr: 'Spor salonu' },
-      text: { en: 'On the ground floor, behind the front glazing.', tr: 'Zemin katta, ön camların arkasında.' },
+      text: { en: 'On the ground floor, by the entrance.', tr: 'Zemin katta, girişin yanında.' },
       camera: 'ground',
     },
     {
@@ -57,7 +57,7 @@ export const akacan: ProjectConfig = {
     {
       id: 'management',
       title: { en: 'Site management', tr: 'Site yönetimi' },
-      text: { en: 'With cleaning and technical staff on site.', tr: 'Temizlik ve teknik personel sitede.' },
+      text: { en: 'With cleaning and technical staff.', tr: 'Temizlik ve teknik personelle.' },
     },
   ],
   nearby: [

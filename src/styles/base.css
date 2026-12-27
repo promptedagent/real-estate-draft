@@ -108,7 +108,7 @@ button {
 
 ::selection {
   background: var(--color-lit);
-  color: oklch(0.255 0.008 65);
+  color: var(--color-on-lit);
 }
 
 .icon {
@@ -159,7 +159,9 @@ button {
 }
 
 .button:disabled {
-  opacity: 0.55;
+  border-color: var(--color-rule);
+  background: var(--color-paper-3);
+  color: var(--color-ink-2);
   cursor: progress;
 }
 
@@ -251,11 +253,15 @@ button {
 .features {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-xs);
+  gap: 0 0.3em;
 }
 
 .features li:not(:last-child)::after {
   content: ',';
+}
+
+.features li:not(:first-child)::first-letter {
+  text-transform: lowercase;
 }
 
 .sr-only {

@@ -11,6 +11,8 @@
   --color-focus: oklch(0.5 0.075 65);
   --color-error: oklch(0.47 0.14 30);
   --color-lit: oklch(0.79 0.105 78);
+  /* Words on a lit window, the same by day and by night */
+  --color-on-lit: oklch(0.255 0.008 65);
   --color-held: oklch(0.69 0.035 155);
   --color-sold: oklch(0.8 0.012 80);
   --color-slab: oklch(0.33 0.007 65);

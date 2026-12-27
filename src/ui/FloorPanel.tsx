@@ -28,10 +28,10 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
           <b>{area(unit.area)}</b> {t.apartment.area}
         </span>
         <span>
-          <b>{unit.bedrooms}</b> {t.apartment.bedrooms}
+          <b>{unit.bedrooms}</b> {t.apartment.bedrooms(unit.bedrooms)}
         </span>
         <span>
-          <b>{unit.bathrooms}</b> {t.apartment.bathrooms}
+          <b>{unit.bathrooms}</b> {t.apartment.bathrooms(unit.bathrooms)}
         </span>
       </p>
       <h3>{t.floor.features}</h3>

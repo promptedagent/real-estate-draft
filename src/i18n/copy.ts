@@ -79,8 +79,8 @@ const en = {
     plan: (unit: string) => `Floor plan of ${unit}`,
     area: 'Area',
     approx: (value: string) => `about ${value}`,
-    bedrooms: 'Bedrooms',
-    bathrooms: 'Bathrooms',
+    bedrooms: (n: number): string => (n === 1 ? 'Bedroom' : 'Bedrooms'),
+    bathrooms: (n: number): string => (n === 1 ? 'Bathroom' : 'Bathrooms'),
     status: 'Status',
     listing: 'Sample listing',
     price: 'Price',
@@ -98,7 +98,7 @@ const en = {
     title: 'A pool on the sunny side',
     lede: 'Pick a place to see it in the model.',
     nearby: 'Close by',
-    note: 'Services and distances as stated in the advertisement.',
+    note: 'As stated in the advertisement.',
   },
 
   viewing: {
@@ -120,7 +120,7 @@ const en = {
     failed: 'That did not go through. Please try again in a minute.',
     again: 'Write another request',
     whatsapp: 'Or write on WhatsApp',
-    whatsappText: 'Opens a chat with the apartment number already filled in.',
+    whatsappText: 'Opens a chat with the apartment number filled in.',
     whatsappOpen: 'Open WhatsApp',
     whatsappDemo: 'No number is connected in this demonstration, so nothing opens.',
     whatsappMessage: (unit: string, name: string) => `Hello, I would like to view ${unit} in ${name}.`,
@@ -266,8 +266,8 @@ const tr: Copy = {
     plan: (unit) => `${unit} kat planı`,
     area: 'Alan',
     approx: (value) => `yaklaşık ${value}`,
-    bedrooms: 'Yatak odası',
-    bathrooms: 'Banyo',
+    bedrooms: () => 'Yatak odası',
+    bathrooms: () => 'Banyo',
     status: 'Durum',
     listing: 'Örnek ilan',
     price: 'Fiyat',
@@ -285,7 +285,7 @@ const tr: Copy = {
     title: 'Güneşli tarafta bir havuz',
     lede: 'Modelde görmek için bir yer seçin.',
     nearby: 'Yakın çevre',
-    note: 'Hizmetler ve mesafeler ilanda belirtildiği gibidir.',
+    note: 'İlanda belirtildiği gibi.',
   },
 
   viewing: {
