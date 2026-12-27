@@ -275,6 +275,39 @@ function calm(a: Apartment, light: Float32Array, noise: Float32Array, share: Flo
   }
 }
 
+/** Takes out sparks: texels that a stray ray left brighter than everything two steps around them. */
+function despeckle({ charts }: Apartment, light: Float32Array): number {
+  let found = 0;
+  let first = 0;
+  for (const { pw, ph } of charts) {
+    for (const part of [0, 3]) {
+      const lum = Float32Array.from({ length: pw * ph }, (_, i) => {
+        const at = (first + i) * 6 + part;
+        return light[at] * 0.2126 + light[at + 1] * 0.7152 + light[at + 2] * 0.0722;
+      });
+      for (let y = 0; y < ph; y++) {
+        for (let x = 0; x < pw; x++) {
+          const ring: number[] = [];
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) === 2 && x + dx >= 0 && x + dx < pw && y + dy >= 0 && y + dy < ph) ring.push(lum[(y + dy) * pw + x + dx]);
+            }
+          }
+          if (ring.length < 8) continue;
+          ring.sort((p, q) => p - q);
+          const middle = ring[ring.length >> 1];
+          const here = lum[y * pw + x];
+          if (here <= middle * 1.03 + 2.5 * (ring[Math.floor(ring.length * 0.8)] - middle)) continue;
+          for (let k = 0; k < 3; k++) light[(first + y * pw + x) * 6 + part + k] *= middle / here;
+          found++;
+        }
+      }
+    }
+    first += pw * ph;
+  }
+  return found;
+}
+
 async function bakeInterior(a: Apartment): Promise<Float32Array> {
   const { kit, charts, texels, vertices, offsets } = a;
   const points = texels + vertices;
@@ -472,6 +505,7 @@ async function encodeInterior(a: Apartment, light: Float32Array): Promise<void> 
   // 1 inside the glazing, 0 on the loggia and the balcony, soft across the depth of the wall.
   const indoors = (x: number, z: number) => Math.max(0, Math.min(1, -z / 0.25)) * Math.max(0, Math.min(1, (5.85 - x) / 0.25));
 
+  console.log(`  ${despeckle(a, light)} sparks removed`);
   const pixels = [Buffer.alloc(ATLAS_SIZE * ATLAS_SIZE * 3, 110), Buffer.alloc(ATLAS_SIZE * ATLAS_SIZE * 3, 110)];
   let first = 0;
   for (const c of charts) {

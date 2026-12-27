@@ -15,7 +15,7 @@ export function planPoint(x: number, z: number, position: PlanPosition): [number
 
 /** Free floor of every room, where its name covers no furniture. The turned drawing has room for wide names between bed and wall. */
 export const NAMES: Readonly<Record<PlanPosition, Readonly<Record<string, readonly [number, number]>>>> = {
-  upright: { living: [1.65, -2.4], kitchen: [4.1, -4.55], hall: [1.3, -6.6], bath: [1.08, -12.3], bed1: [4.2, -8.76], bed2: [3.95, -10.75], loggia: [3.4, 1.35], side: [6.4, -4.6] },
+  upright: { living: [1.65, -2.4], kitchen: [4.1, -4.55], hall: [1.3, -6.6], bath: [1.18, -12.64], bed1: [4.2, -8.76], bed2: [4.02, -10.75], loggia: [3.4, 1.35], side: [6.4, -4.6] },
   turned: { living: [1.65, -2.4], kitchen: [4.1, -4.55], hall: [1.3, -7], bath: [1.35, -12.42], bed1: [5.28, -7.9], bed2: [4.64, -12.3], loggia: [3.4, 1.35], side: [6.4, -6.8] },
 };
 

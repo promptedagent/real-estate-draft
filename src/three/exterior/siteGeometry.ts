@@ -51,7 +51,15 @@ const LAMPS: readonly (readonly [number, number, number, number])[] = [
   [-14, 3.6, -20.5, 9], [12, 3.6, -20.5, 9],
 ];
 
-export function buildSite(gateText: string, sign: { text: string; x: number; y: number; z: number }): Site {
+/** Metal letters, centred on a point of a wall that faces the street. */
+export interface Sign {
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export function buildSite(gateText: string, signs: readonly Sign[]): Site {
   const frame = new Frame();
   const solid = new MeshBuilder({ frame, attributes: { aTint: 3, aSurface: 2 } });
   const make = (uvScale: number) => new MeshBuilder({ frame, uvScale });
@@ -168,12 +176,13 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   for (const [x, z, s] of [[-10.2, 25.8, 1.15], [-13.4, 24.2, 1.3], [-17.2, 25.7, 1.2], [-21.3, 24.1, 1.35], [-25.4, 25.6, 1.15], [-28.8, 24, 1.25]] as const) plant('ear', x, z, s, 0.24);
   bed(['shrub', 'strap', 'shrub', 'flowers', 'strap'], island.x0 + 0.5, island.z0 + 0.5, island.x1 - 0.5, island.z1 - 0.4, 0.22, 1.15, [0.8, 1.25]);
 
-  // Block letter above the entrance.
-  const line = lettering(sign.text, 0.2, 0.5);
-  const signSize = 0.36;
-  frame.with(new Matrix4().makeScale(signSize, signSize, 1).setPosition(sign.x - (line.width * signSize) / 2, sign.y - signSize / 2, sign.z), () => {
-    for (const stroke of line.strokes) paint('silver').prism(outline(stroke, 0.17), 0, 0.03);
-  });
+  for (const { text, x, y, z } of signs) {
+    const line = lettering(text, 0.4, 0.6);
+    const size = 0.32;
+    frame.with(new Matrix4().makeScale(size, size, 1).setPosition(x - (line.width * size) / 2, y - size / 2, z), () => {
+      for (const stroke of line.strokes) paint('silver').prism(outline(stroke, 0.16), 0, 0.03);
+    });
+  }
 
   gate(paint, frame, gateText);
   gatehouse(paint, frame, parts);

@@ -1,3 +1,4 @@
+import { CatmullRomCurve3, Vector3 } from 'three';
 import { FACE, type V2, type V3 } from '../geometry/MeshBuilder.ts';
 import { bottle, vessel } from './decor.ts';
 import { F, type Kit } from './kit.ts';
@@ -61,7 +62,7 @@ function shower(k: Kit): void {
   for (const z of [-13.28, -12.96]) k.tilt(0.06, 1.047, z, 90, () => c.cylinder(0, 0, -0.015, 0.015, 0.024, 0.024, 20, { bottom: true }));
   // Hand shower in a holder that slides on the riser.
   const hose: V3[] = [[0.075, 1.02, -13.04], [0.1, 0.84, -13.02], [0.135, 0.73, -13.03], [0.165, 0.76, -13.06], [0.17, 0.95, -13.09], [0.15, 1.24, -13.11], [0.128, 1.44, -13.12]];
-  k.use('solid', F.greyPanel).tube(hose, 0.0065, 8);
+  k.use('solid', F.greyPanel).tube(new CatmullRomCurve3(hose.map((p) => new Vector3(...p))).getPoints(32).map((p): V3 => [p.x, p.y, p.z]), 0.0065, 8);
   k.use('solid', F.chrome);
   c.roundedBox(0.085, 1.455, -13.12, 0.075, 0.05, 0.044, 0.008, { corner: 2 });
   k.roll(0.126, 1.45, -13.12, -20, () => c.roundedBox(0, 0.085, 0, 0.024, 0.2, 0.07, 0.011, { corner: 3 }));

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { mainBuilding, project, tour } from '../config/index.ts';
 import { useApp, type AppState } from '../state/store.ts';
-import { approach, clamp } from './camera/orbit.ts';
+import { approach, clamp, type Orbit } from './camera/orbit.ts';
 import { BUILDING_BOX, floorOrbit, insetsFor, presetById, presetOrbit, through, type Outline } from './camera/framing.ts';
 import { reducedMotion, rig } from './camera/rig.ts';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
@@ -119,13 +119,19 @@ const outlineOf = (level: number, unit: string | null): Outline | undefined =>
     .find((u) => u.id === unit)
     ?.rects.reduce(([a, b, c, d], [x0, z0, x1, z1]) => [Math.min(a, x0), Math.min(b, z0), Math.max(c, x1), Math.max(d, z1)]);
 
-function toFloor(s: AppState, instant = false): void {
-  const level = s.level!;
+/** Frames the open storey or the home chosen on it, and takes back a flight that was still waiting. */
+function frameFloor(s: AppState): Orbit {
   const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-  const target = floorOrbit(level, rig.size, insets, outlineOf(level, s.unit));
+  const target = floorOrbit(s.level!, rig.size, insets, outlineOf(s.level!, s.unit));
+  window.clearTimeout(timer);
   rig.setInsets(insets);
   rig.setLimits({ elevation: [0.3, 1.35], distance: [14, Math.max(150, target.distance * 1.15)] });
-  window.clearTimeout(timer);
+  return target;
+}
+
+function toFloor(s: AppState, instant = false): void {
+  const level = s.level!;
+  const target = frameFloor(s);
   showApartment(level === tour.level);
   highlight(null);
   // From inside the apartment the ceiling has to open before the camera can rise.
@@ -200,11 +206,7 @@ function react(s: AppState, p: AppState): void {
   if (s.view === 'floor') {
     if (s.level !== p.level) toFloor(s);
     else if (s.apartmentReady !== p.apartmentReady) showApartment(s.level === tour.level);
-    else if (s.unit !== p.unit) {
-      const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-      rig.setInsets(insets);
-      rig.orbitTo(floorOrbit(s.level!, rig.size, insets, outlineOf(s.level!, s.unit)), 1.1, arrive);
-    }
+    else if (s.unit !== p.unit) rig.orbitTo(frameFloor(s), 1.1, arrive);
     return;
   }
   if (s.view === 'explore' && s.presetRun !== p.presetRun) toBuilding(s, 'explore');

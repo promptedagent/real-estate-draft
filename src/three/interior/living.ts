@@ -1,6 +1,6 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
 import { book, drape, fig, floorLamp, lantern, olive, pendant, picture, vessel } from './decor.ts';
-import { F, mix, noise, smooth, type Finish, type Kit, type Print } from './kit.ts';
+import { F, hung, mix, noise, smooth, type Finish, type Kit, type Print } from './kit.ts';
 import { CEILING } from './shell.ts';
 
 // Living room, dining corner and loggia furniture, following the supplied photographs.
@@ -322,14 +322,14 @@ function chair(k: Kit, x: number, z: number, degrees: number): void {
 function blind(k: Kit): void {
   k.at(5.592, 0, -1.6, -90, () => {
     const w = 1.23;
-    k.use('solid', F.plastic).roundedBox(0, 2.32, 0.045, 2 * w + 0.04, 0.1, 0.085, 0.012, { corner: 2 });
-    const cloth = k.use('fabric', F.blindTaupe);
+    k.use('solid', hung(F.plastic)).roundedBox(0, 2.32, 0.045, 2 * w + 0.04, 0.1, 0.085, 0.012, { corner: 2 });
+    const cloth = k.use('fabric', hung(F.blindTaupe));
     for (let i = 0; i < 9; i++) {
       const y = 2.262 - i * 0.112;
       cloth.box(-w, y - 0.07, 0.04, w, y, 0.0425, { seg: [10, 1, 1] });
     }
-    k.use('solid', F.taupe).box(-w, 2.262 - 9 * 0.112 + 0.02, 0.034, w, 2.262 - 9 * 0.112 + 0.042, 0.048);
-    for (let i = 0; i < 9; i++) k.use('glass', { ...F.taupe, rough: 0.9 }).rect([-w, 2.262 - i * 0.112 - 0.112, 0.041], [2 * w, 0, 0], [0, 0.042, 0]);
+    k.use('solid', hung(F.taupe)).box(-w, 2.262 - 9 * 0.112 + 0.02, 0.034, w, 2.262 - 9 * 0.112 + 0.042, 0.048);
+    for (let i = 0; i < 9; i++) k.use('glass', hung(F.taupe)).rect([-w, 2.262 - i * 0.112 - 0.112, 0.041], [2 * w, 0, 0], [0, 0.042, 0]);
   });
 }
 
@@ -415,7 +415,7 @@ export function living(k: Kit): void {
   k.at(5.594, 1.5, -3.22, -90, () => picture(k, 'palm', 0.5, F.walnutFrame, 0.045));
   // Curtains drawn back to both ends of the glazing, on a rail below the ceiling.
   k.at(2.78, 0, -0.256, 180, () => {
-    k.use('solid', F.black).box(-2.76, CEILING.dropped - 0.014, 0.055, 2.74, CEILING.dropped, 0.085, { skip: FACE.py });
+    k.use('solid', hung(F.black)).box(-2.76, CEILING.dropped - 0.014, 0.055, 2.74, CEILING.dropped, 0.085, { skip: FACE.py });
     drape(k, -2.76, -2.26, CEILING.dropped - 0.016, 2);
     drape(k, 2.3, 2.74, CEILING.dropped - 0.016, 7);
   });

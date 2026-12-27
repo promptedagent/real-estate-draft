@@ -37,7 +37,8 @@ export function useStrip<T extends HTMLElement>() {
     const strip = ref.current;
     if (!strip || !item) return;
     const [a, b] = [strip.getBoundingClientRect(), item.getBoundingClientRect()];
-    strip.scrollBy({ left: (b.left + b.right - a.left - a.right) / 2, behavior: 'smooth' });
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollBy({ left: (b.left + b.right - a.left - a.right) / 2, behavior: still ? 'auto' : 'smooth' });
   }, []);
   return { ref, onScroll, show };
 }

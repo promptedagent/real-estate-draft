@@ -4,7 +4,7 @@ import type { MeshBuilder } from '../geometry/MeshBuilder.ts';
 import { buildBuilding, BUILDING_PARTS, NEIGHBOUR, type BuildingOptions } from './buildingGeometry.ts';
 import { buildGym } from './gym.ts';
 import { computeMassing } from './massing.ts';
-import { buildSite, SITE_PARTS } from './siteGeometry.ts';
+import { buildSite, SITE_PARTS, type Sign } from './siteGeometry.ts';
 
 // What the browser draws outdoors and what the bake script shades, described once.
 
@@ -13,11 +13,12 @@ export const neighbour = project.buildings.find((b) => b.id !== project.mainBuil
 export const NEIGHBOUR_OPTIONS: BuildingOptions = { simple: true };
 export const NEIGHBOUR_PLACE = new Matrix4().makeRotationY(NEIGHBOUR.turn).setPosition(NEIGHBOUR.x, 0, NEIGHBOUR.z);
 
-/** Position of the block letter on the first slab edge, above the entrance. */
-export function signPlace(): { text: string; x: number; y: number; z: number } {
+/** Names on the first slab edge: the letter of the block above its entrance, the fitness room above its windows. */
+export function signs(): Sign[] {
   const m = computeMassing(mainBuilding);
-  const bay = mainBuilding.entranceBay;
-  return { text: mainBuilding.sign, x: (m.edges[bay] + m.edges[bay + 1]) / 2, y: m.levels[0].y - 0.21, z: m.balcony + 0.005 };
+  const over = (text: string, from: number, to: number): Sign => ({ text, x: (m.edges[from] + m.edges[to + 1]) / 2, y: m.levels[0].y - 0.21, z: m.balcony + 0.005 });
+  const { sign, entranceBay, gym } = mainBuilding;
+  return [over(sign, entranceBay, entranceBay), ...(gym ? [over('FITNESS', ...gym)] : [])];
 }
 
 export const SECTIONS = ['main', 'neighbour', 'site', 'gym'] as const;
@@ -72,7 +73,7 @@ const CLEAR = new Set(['glass', 'clear', 'screen', 'water', 'lamp']);
 export function exteriorModel(): Piece[] {
   const main = buildBuilding(mainBuilding, MAIN_OPTIONS).parts;
   const other = neighbour && buildBuilding(neighbour, NEIGHBOUR_OPTIONS).parts;
-  const site = buildSite(project.brand.gate, signPlace()).parts;
+  const site = buildSite(project.brand.gate, signs()).parts;
   const gym = buildGym(mainBuilding, computeMassing(mainBuilding));
   // Windows with a lamp behind them carry a half in their kind.
   const windows = (b: MeshBuilder): Piece['lit'] => {

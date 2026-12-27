@@ -194,7 +194,7 @@ function Explorer({ touch, compact }: { touch: boolean; compact: boolean }) {
           <span>{t.status.available}</span>
         </p>
         <FloorPicker compact />
-        <StatusLegend note={t.floor.sample} />
+        <StatusLegend note={t.floors.note} />
         <button type="button" className="rail__tour" onClick={() => selectUnit(tour.unit)}>
           {t.explorer.tourPin(tour.unit)}
         </button>

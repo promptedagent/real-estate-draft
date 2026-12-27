@@ -76,7 +76,7 @@ function mainRun(k: Kit): void {
   uppers(3.6, 4.2, 1, 1.72);
   uppers(4.2, 5.25, 2);
   k.use('solid', F.sage).box(5.25, 1.48, 0, 5.6, 2.392, 0.33, { skip: FACE.nz });
-  const hood = k.use('solid', { ...F.steel, rough: 0.52 });
+  const hood = k.use('solid', { ...F.taupe, rough: 0.55, metal: 0.35 });
   hood.box(3.602, 1.6, 0.012, 4.198, 1.7, 0.36, { skip: FACE.nz });
   hood.box(3.602, 1.575, 0.012, 4.198, 1.6, 0.47, { skip: FACE.nz });
   k.use('solid', F.darkSteel).box(3.66, 1.571, 0.05, 4.14, 1.575, 0.42, { skip: FACE.py });

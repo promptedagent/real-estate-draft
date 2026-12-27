@@ -13,7 +13,8 @@ import {
   type Texture,
 } from 'three';
 import { FLOOR_SLOTS } from '../exterior/buildingGeometry.ts';
-import { INTERIOR, type InteriorPart } from '../interior/kit.ts';
+import { HUNG, INTERIOR, type InteriorPart } from '../interior/kit.ts';
+import { ATLAS_SIZE } from '../interior/lightmap.ts';
 import { stage, SUN_COLOUR, SUN_POWER } from '../stage.ts';
 import { atmosphereUniforms, REFLECTION_GLSL, SKY_GLSL } from './atmosphere.ts';
 
@@ -171,6 +172,25 @@ float sunlight(vec3 p, vec3 n) {
   return sum / 12.0;
 }
 
+#ifdef ATLAS
+/** Stored light, read with a cubic filter. Its texels are centimetres wide, and slanted shadows would show them as steps. */
+vec3 stored(sampler2D map) {
+  vec2 p = vLight * ATLAS - 0.5;
+  vec2 f = fract(p);
+  p = floor(p) + 0.5;
+  vec2 e = 1.0 - f;
+  vec2 a = e * e * e / 6.0;
+  vec2 d = f * f * f / 6.0;
+  vec2 b = 2.0 / 3.0 - f * f * (1.0 - 0.5 * f);
+  vec2 low = a + b;
+  vec4 at = vec4(p + b / low - 1.0, p + d / (1.0 - low) + 1.0) / ATLAS;
+  return mix(
+    mix(textureLod(map, at.zw, 0.0).rgb, textureLod(map, at.xw, 0.0).rgb, low.x),
+    mix(textureLod(map, at.zy, 0.0).rgb, textureLod(map, at.xy, 0.0).rgb, low.x),
+    low.y);
+}
+#endif
+
 /** Follows a reflected ray to the walls of a room, so reflections stay in place. */
 vec3 toBox(vec3 r, vec3 lo, vec3 hi, vec3 at) {
   vec3 t = max((hi - vWorldP) / r, (lo - vWorldP) / r);
@@ -230,6 +250,9 @@ void main() {
   #else
   if (below < -0.5) discard;
   #endif
+  // Curtains sink twice as fast as the walls around them.
+  bool hung = vFinish.x > 1.5;
+  if (hung && vWorldP.y > uCut[FLOOR_SLOT] - 1.5 * max(0.0, STOREY_TOP - uCut[FLOOR_SLOT])) discard;
   vec3 eye = normalize(vWorldP - cameraPosition);
   vec3 n = normalize(vN);
 
@@ -248,7 +271,7 @@ void main() {
   finish(vec3(0.62, 0.60, 0.56) * (1.0 - 0.6 * on) + lit, 1.0);
 
   #elif defined(GLASS)
-  if (vFinish.x > 0.5) {
+  if (hung) {
     // Sheer cloth.
     finish(vTint * mix(0.45, 0.15, uNight), 0.5);
     return;
@@ -258,6 +281,8 @@ void main() {
   vec3 r = reflect(eye, into < 0.0 ? n : -n);
   bool outside = into < 0.0 && uInside < 0.5;
   vec3 seen = outside ? mirrorSky(r) : roomView(r, 0.0);
+  // Lamps shimmer in the pane. As bright as they are they would lie over the view like wires.
+  seen /= 1.0 + max(0.0, max(seen.r, max(seen.g, seen.b)) - 0.5);
   finish(seen * fresnel, fresnel * 0.9 + 0.03);
 
   #elif defined(MIRROR)
@@ -276,7 +301,7 @@ void main() {
   #else
   // Pictures are read before anything returns early, because they need screen derivatives.
   vec3 albedo = vTint;
-  float rough = vFinish.x;
+  float rough = hung ? vFinish.x - HUNG : vFinish.x;
   float metal = vFinish.y;
   vec3 m = n;
   vec2 smear = vec2(0.0);
@@ -383,8 +408,8 @@ void main() {
   }
 
   #ifdef ATLAS
-  vec3 day = textureLod(uDayMap, vLight, 0.0).rgb;
-  vec3 night = textureLod(uNightMap, vLight, 0.0).rgb;
+  vec3 day = uNight < 1.0 ? stored(uDayMap) : vec3(0.0);
+  vec3 night = uNight > 0.0 ? stored(uNightMap) : vec3(0.0);
   day *= day;
   night *= night;
   #else
@@ -443,7 +468,8 @@ void main() {
 
 export type InteriorTextures = Partial<Record<InteriorPart, Texture>>;
 
-export function createInteriorMaterials(textures: InteriorTextures, level: number): Partial<Record<InteriorPart, ShaderMaterial>> {
+/** `top` is the height of the ceiling slab of the storey. */
+export function createInteriorMaterials(textures: InteriorTextures, level: number, top: number): Partial<Record<InteriorPart, ShaderMaterial>> {
   const make = (part: InteriorPart, defines: Record<string, unknown>, options: Partial<ShaderMaterial> = {}): ShaderMaterial => {
     const uniforms: Record<string, IUniform> = { ...interiorUniforms };
     const map = textures[part];
@@ -456,8 +482,10 @@ export function createInteriorMaterials(textures: InteriorTextures, level: numbe
       uniforms,
       defines: {
         FLOOR_SLOT: level,
+        STOREY_TOP: top.toFixed(2),
+        HUNG: HUNG.toFixed(1),
         ...(map ? { USE_TEXTURE: '' } : {}),
-        ...(light === 'atlas' ? { ATLAS: '' } : light === 'vertex' ? { VERTEX_LIGHT: '' } : {}),
+        ...(light === 'atlas' ? { ATLAS: ATLAS_SIZE.toFixed(1) } : light === 'vertex' ? { VERTEX_LIGHT: '' } : {}),
         ...defines,
       },
       side: DoubleSide,

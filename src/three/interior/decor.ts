@@ -1,5 +1,5 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
-import { F, mix, noise, PRINT, printWindow, type Finish, type Kit, type Print } from './kit.ts';
+import { F, hung, mix, noise, PRINT, printWindow, type Finish, type Kit, type Print } from './kit.ts';
 
 // Small things that make rooms look lived in: pictures, lamps, plants, books and crockery.
 // Each one stands on its local origin or hangs on the wall behind it, facing +z.
@@ -165,12 +165,12 @@ export function drape(k: Kit, x0: number, x1: number, height: number, seed: numb
       const drift = 0.02 * (1 - v) * noise(u * 3, 1, seed);
       return [mix(x0, x1, u) + drift, 0.015 + (height - 0.015) * v, 0.07 + depth + side * 0.002];
     };
-  const b = k.use('fabric', F.drape);
+  const b = k.use('fabric', hung(F.drape));
   const uv = [(x1 - x0) * 3, height * 1.8] as const;
   b.surface(folds * 8, 10, sheet(1), { uv });
   b.surface(folds * 8, 10, sheet(-1), { uv, flip: true });
   // Rings on the rail, one for every second fold.
-  for (let i = 0; i <= folds; i += 2) k.use('solid', F.black).box(mix(x0, x1, i / folds) - 0.004, height - 0.004, 0.06, mix(x0, x1, i / folds) + 0.004, height + 0.006, 0.08);
+  for (let i = 0; i <= folds; i += 2) k.use('solid', hung(F.black)).box(mix(x0, x1, i / folds) - 0.004, height - 0.004, 0.06, mix(x0, x1, i / folds) + 0.004, height + 0.006, 0.08);
 }
 
 /** Rug on the floor. `sheet` picks the painted one or the net from the sheet of prints. */

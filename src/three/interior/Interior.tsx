@@ -9,7 +9,7 @@ import { rayBox } from '../exterior/massing.ts';
 import { geometryFrom } from '../geometry/MeshBuilder.ts';
 import { blank, blankCube, createInteriorMaterials, interiorUniforms as shared, type InteriorTextures } from '../materials/interior.ts';
 import { ORDER } from '../order.ts';
-import { apartment } from '../reveal.ts';
+import { apartment, levelOf } from '../reveal.ts';
 import { stage } from '../stage.ts';
 import { INTERIOR_PARTS, type MirrorPlane } from './kit.ts';
 import { atlasParts, vertexParts } from './lightmap.ts';
@@ -56,7 +56,7 @@ function createModel(assets: InteriorAssets): Model {
     print: assets.prints,
     rug: assets.rug,
   };
-  const materials = createInteriorMaterials(textures, tour.level);
+  const materials = createInteriorMaterials(textures, tour.level, levelOf(tour.level).top);
   shared.uGrain.value = assets.grain;
   if (assets.day && assets.night && baked) {
     shared.uDayMap.value = assets.day;

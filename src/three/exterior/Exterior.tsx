@@ -3,7 +3,7 @@ import { project } from '../../config/index.ts';
 import { exteriorAssets } from '../assets.ts';
 import { createSiteMaterials } from '../materials/site.ts';
 import { Building } from './Building.tsx';
-import { signPlace, splitShade } from './model.ts';
+import { signs, splitShade } from './model.ts';
 import { Site } from './Site.tsx';
 import { buildSite } from './siteGeometry.ts';
 import { Surroundings } from './Surroundings.tsx';
@@ -11,7 +11,7 @@ import { Surroundings } from './Surroundings.tsx';
 export function Exterior() {
   const assets = use(exteriorAssets());
   const { site, materials } = useMemo(() => {
-    const model = buildSite(project.brand.gate, signPlace());
+    const model = buildSite(project.brand.gate, signs());
     return { site: model, materials: createSiteMaterials(assets, model.lamps) };
   }, [assets]);
   const shade = useMemo(() => splitShade(assets.shade), [assets]);

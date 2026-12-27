@@ -51,14 +51,14 @@ const landMaterial = () =>
       float tufts = mix(smoothstep(0.30, 0.74, softNoise(q * 3.3 + 7.0)), 0.5, smoothstep(0.10, 0.30, size));
       float blades = mix(softNoise(vec2(q.x * 13.0, q.y * 9.0)), 0.5, smoothstep(0.03, 0.09, size));
       float grain = softNoise(q * 1.9) * 0.45 + tufts * 0.35 + blades * 0.20;
-      vec3 dry = vec3(0.36, 0.318, 0.185) * (0.70 + 0.60 * grain);
-      vec3 green = vec3(0.165, 0.20, 0.08) * (0.62 + 0.76 * grain);
+      vec3 dry = vec3(0.36, 0.318, 0.185) * (0.58 + 0.84 * grain);
+      vec3 green = vec3(0.165, 0.20, 0.08) * (0.48 + 1.04 * grain);
       vec3 rock = vec3(0.44, 0.41, 0.36);
       vec3 ground = mix(dry, green, smoothstep(0.22, 0.78, fields * 0.5 + scrub * 0.5));
-      // Low bushes, dense where the ground is green, each with a darker side.
+      // Low scrub, denser where the ground is green. Its edge is ragged, or it would read as camouflage from above.
       vec2 spot = q * 0.62 + softNoise(q * 0.31) * 1.7;
-      float bush = smoothstep(0.62, 0.74, softNoise(spot) + (scrub - 0.5) * 0.35) * (1.0 - smoothstep(0.5, 1.2, size));
-      ground = mix(ground, vec3(0.105, 0.125, 0.05) * (0.75 + 0.7 * softNoise(spot + uSun.xz * 0.22)) * (0.7 + 0.6 * grain), bush * 0.72);
+      float bush = smoothstep(0.52, 0.98, softNoise(spot) + (scrub - 0.5) * 0.35 + (grain - 0.5) * 0.7) * (1.0 - smoothstep(0.5, 1.2, size));
+      ground = mix(ground, vec3(0.115, 0.135, 0.055) * (0.75 + 0.7 * softNoise(spot + uSun.xz * 0.22)) * (0.7 + 0.6 * grain), bush * 0.55);
       // Fields and orchards: plots of different crops with rows and darker edges.
       vec2 turned = vec2(q.x * 0.94 + q.y * 0.34, q.y * 0.94 - q.x * 0.34) + (softNoise(q * 0.012) - 0.5) * 26.0;
       vec2 plot = turned / vec2(74.0, 48.0);

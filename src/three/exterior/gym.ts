@@ -1,6 +1,5 @@
 import { Matrix4 } from 'three';
 import type { BuildingConfig } from '../../config/types.ts';
-import { lettering, outline } from '../../brand/lettering.ts';
 import { FACE, MeshBuilder, type V3 } from '../geometry/MeshBuilder.ts';
 import { SLAB_BELOW, type Massing } from './massing.ts';
 import { painter, type Paint, type PaintName } from './props.ts';
@@ -51,8 +50,10 @@ export function buildGym(building: BuildingConfig, m: Massing): MeshBuilder {
   const lounge = x0 + 5.1;
   const turf: readonly [number, number] = [x1 - 6.9, x1 - 4.9];
   const cells = (a: number, c: number) => Math.max(1, Math.round((c - a) / 0.55));
-  const ground = (name: PaintName, a: number, c: number, y = floor) => plain(name).rect([a, y, front + 0.42], [c - a, 0, 0], [0, 0, back - front - 0.42], { sx: cells(a, c), sy: 14 });
-  for (let x = x0; x < lounge - 0.01; x += 0.3) plain(Math.round((x - x0) / 0.3) % 3 ? 'teakLight' : 'teak').rect([x, floor, front + 0.42], [Math.min(0.292, lounge - x), 0, 0], [0, 0, back - front - 0.42], { sx: 1, sy: 14 });
+  const ground = (name: PaintName, a: number, c: number) => plain(name).rect([a, floor, front], [c - a, 0, 0], [0, 0, back - front], { sx: cells(a, c), sy: 14 });
+  // One dark threshold below the glass, so that no floor shows outside the frames.
+  plain('charcoal').rect([x0, floor, front + 0.42], [x1 - x0, 0, 0], [0, 0, -0.42], { sx: cells(x0, x1), sy: 1 });
+  for (let x = x0; x < lounge - 0.01; x += 0.3) plain(Math.round((x - x0) / 0.3) % 3 ? 'teakLight' : 'teak').rect([x, floor, front], [Math.min(0.292, lounge - x), 0, 0], [0, 0, back - front], { sx: 1, sy: 14 });
   ground('charcoal', lounge, turf[0]);
   ground('sage', turf[0], turf[1]);
   ground('charcoal', turf[1], x1);
@@ -95,7 +96,7 @@ export function buildGym(building: BuildingConfig, m: Massing): MeshBuilder {
     plain('render').cylinder(0.95, 0.05, 1.1, 1.3, 0.05, 0.05, 12);
     for (let i = 0; i < 4; i++) plain('linen').box(0.35, 1.1 + i * 0.055, -0.22, 0.67, 1.15 + i * 0.055, 0.1);
   });
-  // Towels and bottles behind the desk, the name above them.
+  // Towels and bottles behind the desk.
   for (const y of [1.0, 1.4]) {
     plain('charcoal').box(x0 + 0.7, y, back + 0.05, x0 + 4.1, y + 0.035, back + 0.36);
     for (let i = 0; i < 12; i++) {
@@ -104,17 +105,8 @@ export function buildGym(building: BuildingConfig, m: Massing): MeshBuilder {
       else frame.with(new Matrix4().makeRotationX(Math.PI / 2).setPosition(x, y + 0.115, back + 0.08), () => plain(i % 4 === 3 ? 'sage' : 'render').cylinder(0, 0, 0, 0.27, 0.078, 0.078, 12, { bottom: true }));
     }
   }
-  const name = lettering('FITNESS', 0.2, 0.5);
-  const size = 0.36;
-  glow(1.1, () =>
-    frame.with(new Matrix4().makeScale(size, size, 1).setPosition(x0 + 2.4 - (name.width * size) / 2, 2.12, back + 0.06), () => {
-      const sign = plain('render');
-      for (const stroke of name.strokes) sign.prism(outline(stroke, 0.13), 0, 0.03);
-    }),
-  );
   for (const dx of [-1, 0, 1]) {
-    // High enough to leave the name behind them free.
-    const y = 2.58;
+    const y = 2.2;
     plain('bronze').cylinder(desk + dx, back + 1.9, y, y + 0.2, 0.17, 0.05, 18, { top: false });
     plain('black').cylinder(desk + dx, back + 1.9, y + 0.2, ceiling, 0.008, 0.008, 6, { top: false });
     glow(1.2, () => plain('render').disc(desk + dx, y + 0.02, back + 1.9, 0.15, 16, false));

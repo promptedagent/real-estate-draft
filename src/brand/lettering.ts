@@ -98,27 +98,49 @@ export function toPath(strokes: readonly Stroke[], size = 1, offset: Point = [0,
     .join('');
 }
 
-/** Outline of a stroke with mitred corners, for extrusion. */
+/**
+ * Outline of a stroke, for extrusion. Corners are mitred; sharp ones, and ends that stand on
+ * the base line or reach the cap line, are cut level, so that all letters are equally tall.
+ */
 export function outline(stroke: Stroke, weight: number): Point[] {
   const half = weight / 2;
   const left: Point[] = [];
   const right: Point[] = [];
-  stroke.forEach((p, i) => {
-    const before = stroke[Math.max(0, i - 1)];
-    const after = stroke[Math.min(stroke.length - 1, i + 1)];
-    const normal = (a: Point, b: Point): Point => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-    };
-    const n0 = i === 0 ? normal(p, after) : normal(before, p);
-    const n1 = i === stroke.length - 1 ? n0 : normal(p, after);
+  // Two arcs that meet share a point.
+  const points = stroke.filter(([x, y], i) => i === 0 || Math.hypot(x - stroke[i - 1][0], y - stroke[i - 1][1]) > 1e-6);
+  const normal = (a: Point, b: Point): Point => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  };
+  const end = points.length - 1;
+  const closed = Math.hypot(points[0][0] - points[end][0], points[0][1] - points[end][1]) < 1e-6;
+  points.forEach((p, i) => {
+    const before = points[i - 1] ?? (closed ? points[end - 1] : null);
+    const after = points[i + 1] ?? (closed ? points[1] : null);
+    const n0 = before ? normal(before, p) : normal(p, after!);
+    const n1 = after ? normal(p, after) : n0;
     const m: Point = [n0[0] + n1[0], n0[1] + n1[1]];
-    const l = Math.hypot(m[0], m[1]) || 1;
+    const l = Math.hypot(...m) || 1;
     const unit: Point = [m[0] / l, m[1] / l];
-    // Sharp corners are limited so that the tips of A and M stay on the line height.
-    const reach = Math.min(2.2, 1 / Math.max(0.2, unit[0] * n0[0] + unit[1] * n0[1])) * half;
-    left.push([p[0] + unit[0] * reach, p[1] + unit[1] * reach]);
-    right.push([p[0] - unit[0] * reach, p[1] - unit[1] * reach]);
+    const share = unit[0] * n0[0] + unit[1] * n0[1];
+    const mitre = (side: number): Point => [p[0] + (unit[0] * half * side) / share, p[1] + (unit[1] * half * side) / share];
+    /** Where one edge of the stroke crosses the level line above or below this point. */
+    const level = p[1] > 0.5 ? p[1] + half : p[1] - half;
+    const cut = (n: Point, side: number): Point => {
+      const [x, y] = [p[0] + n[0] * half * side, p[1] + n[1] * half * side];
+      return [x - ((level - y) * n[1]) / n[0], level];
+    };
+    if (!(before && after) && Math.abs(n0[0]) > 0.3 && (Math.abs(p[1]) < 1e-6 || Math.abs(p[1] - 1) < 1e-6)) {
+      left.push(cut(n0, 1));
+      right.push(cut(n0, -1));
+    } else if (share < 0.46) {
+      const outer = n0[0] * n1[1] - n0[1] * n1[0] > 0 ? -1 : 1;
+      (outer > 0 ? left : right).push(cut(n0, outer), cut(n1, outer));
+      (outer > 0 ? right : left).push(mitre(-outer));
+    } else {
+      left.push(mitre(1));
+      right.push(mitre(-1));
+    }
   });
   return [...left, ...right.reverse()];
 }

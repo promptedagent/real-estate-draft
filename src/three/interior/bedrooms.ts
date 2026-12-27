@@ -1,6 +1,6 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
 import { book, bottle, drape, picture, rug, shade, vessel } from './decor.ts';
-import { F, mix, noise, smooth, type Finish, type Kit } from './kit.ts';
+import { F, hung, mix, noise, smooth, type Finish, type Kit } from './kit.ts';
 import { mirrorWardrobe } from './kitchen.ts';
 import { CEILING } from './shell.ts';
 
@@ -117,7 +117,7 @@ function tableLamp(k: Kit, y: number, z: number): void {
 
 function curtains(k: Kit, width: number, height: number): void {
   const w = width / 2;
-  k.use('solid', F.black).box(-w - 0.22, height, 0.045, w + 0.22, height + 0.022, 0.09);
+  k.use('solid', hung(F.black)).box(-w - 0.22, height, 0.045, w + 0.22, height + 0.022, 0.09);
   drape(k, -w - 0.2, -w + 0.22, height, 1);
   drape(k, w - 0.22, w + 0.2, height, 4);
 }

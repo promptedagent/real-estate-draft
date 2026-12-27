@@ -49,6 +49,10 @@ const finish = (hex: string, rough: number, metal = 0): Finish => {
   return { tint: [c.r, c.g, c.b], rough, metal };
 };
 
+/** Added to the gloss of curtains, rails and blinds: they leave when the storey is opened, because the cut would turn every fold into a tooth. */
+export const HUNG = 2;
+export const hung = (look: Finish): Finish => ({ ...look, rough: look.rough + HUNG });
+
 export const F = {
   plain: finish('#ffffff', 0.5),
   wall: finish('#f0eee9', 0.9),

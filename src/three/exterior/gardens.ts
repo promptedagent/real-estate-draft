@@ -1,5 +1,5 @@
 import type { Frame, MeshBuilder } from '../geometry/MeshBuilder.ts';
-import { FACE } from '../geometry/MeshBuilder.ts';
+import { FACE, random } from '../geometry/MeshBuilder.ts';
 import type { PlantKind } from './plants.ts';
 import { bench, car, chair, lampPost, pot, table, trough, type Paint, type PaintName } from './props.ts';
 import { landHeight } from './world.ts';
@@ -33,6 +33,7 @@ export function buildGardens(t: Tools): void {
   gymTerrace(t);
   street(t);
   meadow(t);
+  openLand(t);
   eastGarden(t);
   westGarden(t);
   rearGarden(t);
@@ -248,6 +249,22 @@ function meadow(t: Tools): void {
   for (const [x, z, s] of [[7.2, 46.8, 1.1], [8.6, 47.6, 0.7], [15, 53, 0.9], [-0.4, 63.2, 0.8], [26, 49, 1.2], [38, 57, 1]] as const) boulder(t, x, z, s, LAND);
   for (const [x, z, s] of [[-58, 50, 1.4], [-66, 60, 1.3], [-78, 53, 1.5], [-56, 70, 1.2], [58, 54, 1.4], [70, 62, 1.5], [83, 54, 1.3], [66, 76, 1.3], [96, 63, 1.4]] as const) plant('olive', x, z, s, landHeight(x, z));
   for (const [x, z, s] of [[-90, 49, 1], [-93.5, 50.5, 0.86], [104, 49.5, 1], [107, 51, 0.88]] as const) plant('cypress', x, z, s, landHeight(x, z));
+}
+
+/** Tufts and low bushes on the land behind the hedges, which the roof and the view from above look down on. */
+function openLand({ plant, filler }: Tools): void {
+  const rand = random(77);
+  const scatter = (count: number, kinds: readonly PlantKind[], from: number, to: number) => {
+    for (let i = 0; i < count; i++) {
+      const [x, z, scale, turn] = [-120 + rand() * 250, 22 - rand() * 157, from + rand() * (to - from), rand() * 6.3];
+      const kind = kinds[Math.floor(rand() * kinds.length)];
+      // Neither on the plot nor around the second block.
+      if ((x > -47.5 && x < 64.5 && z > -63) || (x > 50 && x < 124 && z > -76 && z < 6)) continue;
+      plant(kind, x, z, scale, landHeight(x, z), turn);
+    }
+  };
+  scatter(170, ['shrub', 'grass', 'grass', 'agave'], 0.8, 1.5);
+  filler(() => scatter(900, ['grass', 'grass', 'grass', 'grass', 'shrub'], 0.8, 1.5));
 }
 
 /** Between the forecourt and the pool. */
