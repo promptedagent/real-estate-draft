@@ -38,6 +38,9 @@ export function attachRoute(): () => void {
   if (first) {
     useApp.getState().set({ skipIntro: true });
     go(first);
+  } else if (location.hash) {
+    // A link to a part of the page: it did not exist yet when the browser looked for it.
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
   }
   const back = () => {
     following = true;

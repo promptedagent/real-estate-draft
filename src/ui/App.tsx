@@ -126,9 +126,11 @@ export function App() {
       <Page />
       <FloorPanel />
       {webgl && (
-        <Suspense fallback={null}>
-          <Hud />
-        </Suspense>
+        <Guard>
+          <Suspense fallback={null}>
+            <Hud />
+          </Suspense>
+        </Guard>
       )}
       <Intro />
       <SkipFlight />

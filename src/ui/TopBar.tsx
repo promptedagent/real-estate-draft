@@ -25,7 +25,7 @@ function Tools() {
           </button>
         ))}
       </div>
-      {!home && full.supported && (
+      {(!home || full.on) && full.supported && (
         <button type="button" className="tool" onClick={full.toggle} aria-label={full.on ? t.tools.exitFullscreen : t.tools.fullscreen} title={full.on ? t.tools.exitFullscreen : t.tools.fullscreen}>
           {full.on ? <IconShrink /> : <IconFull />}
         </button>

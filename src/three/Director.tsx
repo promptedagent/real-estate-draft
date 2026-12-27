@@ -9,7 +9,8 @@ import { reducedMotion, rig } from './camera/rig.ts';
 import { planState } from './exterior/FloorPlan.tsx';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
 import { goToRoom, rest, updateWalk } from './interior/controls.ts';
-import { ENTRY, standAt } from './interior/place.ts';
+import { APARTMENT, ENTRY, standAt, walkFov } from './interior/place.ts';
+import { roomAt } from './interior/plan.ts';
 import { labels } from './labels.ts';
 import { highlight, reveal, showApartment } from './reveal.ts';
 import { stage } from './stage.ts';
@@ -21,8 +22,41 @@ const later = (ms: number, fn: () => void) => {
   window.clearTimeout(timer);
   timer = window.setTimeout(fn, ms);
 };
-const arrive = () => useApp.getState().set({ moving: false });
 const depart = () => useApp.getState().set({ moving: true });
+const arrive = () => {
+  useApp.getState().set({ moving: false });
+  settle();
+};
+
+/** The window has changed during a flight, so its end no longer fits. */
+let stale = false;
+const settle = () => {
+  if (stale) fit(true);
+};
+
+/** Frames the current view again for the present size of the window. */
+function fit(soft = false): void {
+  stale = false;
+  const s = useApp.getState();
+  if (s.view === 'tour') rig.walker.fov = walkFov(rig.size.width / rig.size.height);
+  else if (s.view === 'floor') toFloor(s, true);
+  else {
+    const insets = insetsFor(s.view, rig.size, { scene: s.scene });
+    const orbit = presetOrbit(s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
+    rig.setInsets(insets, !soft);
+    rig.setLimits({ distance: [24, Math.max(132, orbit.distance * 1.15)] });
+    if (soft) rig.orbitTo(orbit, 0.7);
+    else if (s.introDone) rig.cut(orbit);
+  }
+  stage.invalidate();
+}
+
+/** The camera stands or flies between the walls of the apartment, not in front of the loggia. */
+function indoors(): boolean {
+  if (rig.mode !== 'path') return rig.mode === 'walk';
+  const { x, y, z } = rig.camera!.position;
+  return y < APARTMENT.y + 3 && roomAt(x - APARTMENT.x, z - APARTMENT.z) !== null;
+}
 
 let openingScene = '';
 
@@ -31,7 +65,10 @@ function openScene(s: AppState): void {
   openingScene = s.scene;
   const insets = insetsFor('home', rig.size, { scene: s.scene });
   const target = presetOrbit(s.scene, rig.size, insets);
-  const done = () => useApp.getState().set({ introDone: true });
+  const done = () => {
+    useApp.getState().set({ introDone: true });
+    if (!rig.flying) settle();
+  };
   rig.setInsets(insets, true);
   rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
   if (s.skipIntro || reducedMotion()) {
@@ -52,8 +89,9 @@ function toBuilding(s: AppState, from: AppState['view']): void {
   rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
   window.clearTimeout(timer);
   depart();
-  if (from === 'tour') {
+  if (from === 'tour' && indoors()) {
     // The ceiling opens, the camera backs out over the cut walls, the floors settle again.
+    rig.stop();
     reveal(tour.level, { duration: 0.7 });
     later(520, () => {
       rig.orbitTo(target, 3, arrive, 'power2.inOut');
@@ -65,7 +103,7 @@ function toBuilding(s: AppState, from: AppState['view']): void {
     return;
   }
   reveal(null);
-  if (from === 'floor') later(1200, () => showApartment(false));
+  if (from === 'floor' || from === 'tour') later(1200, () => showApartment(false));
   rig.orbitTo(target, from === 'floor' ? 1.7 : 1.9, arrive);
 }
 
@@ -84,6 +122,7 @@ function toFloor(s: AppState, instant = false): void {
 }
 
 function toTour(s: AppState): void {
+  window.clearTimeout(timer);
   depart();
   highlight(null);
   const aspect = rig.size.width / rig.size.height;
@@ -101,7 +140,8 @@ function toTour(s: AppState): void {
   const near = camera.position.distanceTo(ENTRY.points[0]) < 24;
   rig.glideTo(ENTRY.points, ENTRY.looks, standAt(position, heading, aspect), near ? 4.2 : 5.4, () => {
     const { startRoom } = useApp.getState();
-    useApp.getState().set({ moving: false, room: 'living', startRoom: null });
+    useApp.getState().set({ room: 'living', startRoom: null });
+    arrive();
     if (startRoom) goToRoom(startRoom);
   });
 }
@@ -165,20 +205,8 @@ export function Director() {
   // Keep the framing when the window changes.
   useLayoutEffect(() => {
     rig.size = { width: size.width, height: size.height };
-    const s = useApp.getState();
-    if (rig.flying) return;
-    if (s.view === 'tour') {
-      rig.walker.fov = standAt([0, 0], 0, size.width / size.height).fov;
-    } else if (s.view === 'floor') {
-      toFloor(s, true);
-    } else {
-      const insets = insetsFor(s.view, rig.size, { scene: s.scene });
-      const orbit = presetOrbit(s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
-      rig.setInsets(insets, true);
-      rig.setLimits({ distance: [24, Math.max(132, orbit.distance * 1.15)] });
-      if (s.introDone) rig.cut(orbit);
-    }
-    stage.invalidate();
+    if (rig.flying) stale = true;
+    else fit();
   }, [size]);
 
   useEffect(() => useApp.subscribe(react), []);

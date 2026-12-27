@@ -13,7 +13,7 @@ import { copy } from '../src/i18n/copy.ts';
 import { isFree } from '../src/three/interior/collide.ts';
 import { launch } from './lib/browser.mjs';
 
-const PARTS = ['desktop', 'laptop', 'phone', 'plain'];
+const PARTS = ['desktop', 'laptop', 'detours', 'phone', 'plain'];
 const wanted = process.argv.slice(2).filter((a) => PARTS.includes(a));
 const parts = wanted.length ? wanted : PARTS;
 const SHOTS = process.env.SHOTS;
@@ -438,6 +438,70 @@ async function laptop(browser) {
   await t.page.close();
 }
 
+async function detours(browser) {
+  console.log('\nLinks, interruptions and changes of mind');
+  const t = await open(browser, { width: 1280, height: 800, hash: '#tour' });
+  const { page } = t;
+  const inside = () => page.evaluate(() => window.__app.getState().view === 'tour' && window.__app.getState().room !== null && window.__rig.mode === 'walk' && window.__apartment.shown);
+  await t.ready();
+  await page.waitForFunction('window.__app.getState().apartmentReady', { timeout: 60000 });
+  await wait(200);
+  await t.still();
+  check('a link to #tour opens inside the apartment', await inside(), `${Date.now() - t.started} ms`);
+
+  // Out and straight back in, while the way out is still running
+  for (const pause of [150, 900, 1900]) {
+    await t.click('.back');
+    await wait(pause);
+    await page.goBack();
+    await wait(300);
+    await t.still();
+    await wait(1600);
+    check(`turning back ${pause} ms after leaving ends inside again`, await inside());
+  }
+
+  // Changing one's mind on the way in
+  await t.click('.back');
+  await t.still();
+  const outside = await t.orbit();
+  for (const pause of [500, 2500, 3900]) {
+    await page.evaluate(() => window.__app.getState().enterTour());
+    await wait(pause);
+    await t.click('.back');
+    await wait(300);
+    await t.still();
+    await wait(1500);
+    const now = await t.orbit();
+    check(`turning round ${pause} ms into the flight ends at the building`, (await t.state()).view === 'explore' && near(now.distance, outside.distance, 0.5) && !(await page.evaluate(() => window.__apartment.shown)));
+  }
+
+  // The window changes during a flight
+  await page.evaluate(() => window.__app.getState().openFloor(5));
+  await wait(400);
+  await page.setViewport({ width: 1000, height: 760 });
+  await t.still();
+  await wait(900);
+  await t.still();
+  const fits = await page.evaluate(() => {
+    const goal = window.__framing.floorOrbit(5, window.__rig.size, window.__framing.insetsFor('floor', window.__rig.size, { unit: false }));
+    return Math.abs(goal.distance - window.__rig.goal.distance) < 0.5 && window.__rig.size.width === 1000;
+  });
+  check('a window resized during a flight is framed again', fits);
+
+  const sold = mainBuilding.floors.flatMap((f) => f.units).find((u) => u.status === 'sold' && u.id !== tour.unit);
+  await page.evaluate((id) => window.__app.getState().selectUnit(id), sold.id);
+  await t.still();
+  check('a sold home cannot be asked for', (await page.$('.unit__actions .button')) === null, sold.id);
+  clean(t, 'detours');
+  await page.close();
+
+  const link = await open(browser, { width: 1280, height: 800, hash: '#viewing' });
+  await link.ready();
+  const top = await link.page.$eval('#viewing', (el) => el.getBoundingClientRect().top);
+  check('a link to a part of the page scrolls there', Math.abs(top) < 200, `${top.toFixed(0)} px from the top`);
+  await link.page.close();
+}
+
 async function phone(browser) {
   console.log('\nPhone 390 x 844, touch');
   const t = await open(browser, { width: 390, height: 844, touch: true });
@@ -548,7 +612,7 @@ async function plain(browser) {
   await page.close();
 }
 
-const RUN = { desktop, laptop, phone, plain };
+const RUN = { desktop, laptop, detours, phone, plain };
 const browser = await launch({ width: 1440, height: 900 });
 try {
   for (const part of parts) {

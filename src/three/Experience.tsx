@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { CustomToneMapping, PCFShadowMap } from 'three';
 import { useApp } from '../state/store.ts';
 import './materials/tone.ts';
-import { presetOrbit, insetsFor } from './camera/framing.ts';
+import { floorOrbit, insetsFor, presetOrbit } from './camera/framing.ts';
 import { interiorAssets } from './assets.ts';
 import { rig } from './camera/rig.ts';
 import { Director } from './Director.tsx';
@@ -14,6 +14,7 @@ import { attachWalk, goToRoom } from './interior/controls.ts';
 import { APARTMENT } from './interior/place.ts';
 import { density, Pace } from './Pace.tsx';
 import { attachPointer } from './pointer.ts';
+import { apartment } from './reveal.ts';
 import { stage } from './stage.ts';
 
 const loadInterior = () => import('./interior/Interior.tsx');
@@ -59,7 +60,7 @@ function Ready() {
 function Debug() {
   const { gl } = useThree();
   useEffect(() => {
-    Object.assign(window, { __app: useApp, __rig: rig, __stage: stage, __gl: gl, __framing: { presetOrbit, insetsFor }, __place: APARTMENT, __goToRoom: goToRoom });
+    Object.assign(window, { __app: useApp, __rig: rig, __stage: stage, __gl: gl, __framing: { presetOrbit, floorOrbit, insetsFor }, __place: APARTMENT, __goToRoom: goToRoom, __apartment: apartment });
   }, [gl]);
   return null;
 }

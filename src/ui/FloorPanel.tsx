@@ -51,7 +51,7 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
             {t.apartment.start}
           </button>
         )}
-        {!withTour && (
+        {!withTour && unit.status !== 'sold' && (
           <button type="button" className="button" onClick={() => askAbout(unit.id)}>
             {t.floor.ask}
           </button>
