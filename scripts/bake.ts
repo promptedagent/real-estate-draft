@@ -447,15 +447,15 @@ async function bakeInterior(a: Apartment): Promise<Float32Array> {
 
 const CACHE = '.cache/interior-light.bin';
 
-/** Brings the wide range of real light into what a screen can show, the way a photographer would. */
-function develop(light: Float32Array, i: number, indoors: number): number[] {
+/** Brings the wide range of real light into what a screen can show, the way a photographer would. `white` is the brightest value. */
+function develop(light: Float32Array, i: number, indoors: number, white = 1.35): number[] {
   const at = i * 6;
   const grade = (k: number, gain: number, power: number, balance: readonly number[]): number[] => {
     const rgb = [0, 1, 2].map((c) => light[at + k + c] * balance[c]);
     const y = Math.max(1e-5, rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722);
     // Dark corners are lifted, bright floors roll off before they turn white.
     const lifted = gain * y ** power;
-    const inside = lifted / (1 + (lifted / 1.35) ** 3) ** (1 / 3);
+    const inside = lifted / (1 + (lifted / white) ** 3) ** (1 / 3);
     const scale = (inside * indoors + y * (1 - indoors)) / y;
     return rgb.map((v) => v * scale);
   };
@@ -475,12 +475,14 @@ async function encodeInterior(a: Apartment, light: Float32Array): Promise<void> 
   const pixels = [Buffer.alloc(ATLAS_SIZE * ATLAS_SIZE * 3, 110), Buffer.alloc(ATLAS_SIZE * ATLAS_SIZE * 3, 110)];
   let first = 0;
   for (const c of charts) {
+    // Black stone keeps the full glow of the lamps above it, otherwise nobody would see them.
+    const white = kit.parts.stoneBlack.charts!.includes(c) ? 3.8 : undefined;
     for (let y = -1; y <= c.ph; y++) {
       for (let x = -1; x <= c.pw; x++) {
         const [px, py] = [Math.max(0, Math.min(c.pw - 1, x)), Math.max(0, Math.min(c.ph - 1, y))];
         const [s, t] = [px / (c.pw - 1), py / (c.ph - 1)];
         const inside = indoors(c.p0[0] + c.du[0] * s + c.dv[0] * t, c.p0[2] + c.du[2] * s + c.dv[2] * t);
-        const value = develop(light, first + py * c.pw + px, inside);
+        const value = develop(light, first + py * c.pw + px, inside, white);
         const to = ((c.y + y) * ATLAS_SIZE + c.x + x) * 3;
         for (let k = 0; k < 6; k++) pixels[k < 3 ? 0 : 1][to + (k % 3)] = code(value[k]);
       }
@@ -514,6 +516,7 @@ async function bakeExterior(): Promise<void> {
   const refs: number[] = [];
   const position: number[] = [];
   const normal: number[] = [];
+  const triangles: number[] = [];
   for (const { builder, matrix, solid, lit } of model) {
     const e = matrix?.elements;
     const place = (p: readonly number[], w: 0 | 1): number[] =>
@@ -524,6 +527,7 @@ async function bakeExterior(): Promise<void> {
       position.push(...place(at(builder.position), 1));
       normal.push(...place(at(builder.normal), 0));
     }
+    for (const i of builder.index) triangles.push(i + first);
     if (!solid) continue;
     for (let t = 0; t < builder.index.length; t += 3) {
       const ids = [0, 1, 2].map((k) => builder.index[t + k] + first);
@@ -563,6 +567,14 @@ async function bakeExterior(): Promise<void> {
   await run({ pass: 'open', rays: FAST ? 32 : 96, from: indoors, to: points, reach: 1.4 });
   stop();
   const found = new Float32Array(job.gather);
+  // Points inside walls take the lamplight of the points they are joined to, so no ceiling turns black beside a wall.
+  const hidden = (i: number): boolean => found[i * 3 + 1] < 0.35;
+  const lamplight = new Float32Array(points * 2);
+  for (let t = 0; t < triangles.length; t += 3) {
+    const ids = triangles.slice(t, t + 3);
+    for (const i of ids) if (hidden(i)) for (const j of ids) if (!hidden(j)) (lamplight[i * 2] += found[j * 3 + 2]), lamplight[i * 2 + 1]++;
+  }
+  for (let i = 0; i < points; i++) if (lamplight[i * 2 + 1]) found[i * 3 + 2] = lamplight[i * 2] / lamplight[i * 2 + 1];
   const head = SECTIONS.length * 4;
   const bytes = Buffer.alloc(head + points * 2);
   sizes.forEach((size, i) => bytes.writeUInt32LE(size, i * 4));

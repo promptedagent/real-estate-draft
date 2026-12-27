@@ -129,13 +129,20 @@ export interface PageScenes {
   grounds: string;
 }
 
-export interface RoomConfig {
-  id: string;
-  label: Localized;
-  /** Standing point and heading used by the room list, in apartment metres. */
+/** Where a visitor stands, in apartment metres, and where they look from there. */
+export interface StandConfig {
   position: readonly [number, number];
   /** Degrees, 0 looks away from the street, positive turns left. */
   heading: number;
+  /** Degrees, positive looks up. */
+  pitch?: number;
+  /** Another direction for upright screens, which show a narrower part of the room. */
+  upright?: { heading: number; pitch?: number };
+}
+
+export interface RoomConfig extends StandConfig {
+  id: string;
+  label: Localized;
 }
 
 export interface Money {
@@ -167,7 +174,7 @@ export interface TourConfig {
   /** Rooms shown as pictures on the page, the first one large. `npm run poster` takes them. */
   pictures: readonly string[];
   /** Where the visitor lands after the entry flight. */
-  spawn: { position: readonly [number, number]; heading: number };
+  spawn: StandConfig;
   eyeHeight: number;
   listing?: ListingConfig;
 }

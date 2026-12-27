@@ -33,10 +33,11 @@ function bed(k: Kit, w: number, length: number, base: Finish, cover: Finish, acc
   cloth.roundedBox(0, 0.592, from + 0.13, 2 * w + 0.05, 0.055, 0.34, 0.027, { corner: 4, mid: 14, puff: [0, 0.006, 0], warp: crease(5.1, 0.008) });
   k.use('fabric', cover).roundedBox(0, 0.43, end - 0.47, 2 * w + 0.096, 0.335, 0.56, 0.08, { corner: 5, mid: 12, puff: [0, 0.018, 0], warp: crease(1.7, 0.012), skip: FACE.ny });
 
-  // Two sleeping pillows, two leaning ones and a small cushion.
+  // Two sleeping pillows side by side, the sheet pulled up between them, two leaning ones and a small cushion.
   const seat = 0.545;
+  k.use('fabric', F.bedding).roundedBox(0, seat + 0.02, start + 0.26, 0.26, 0.08, 0.42, 0.038, { corner: 4, mid: 4 });
   for (const s of [-1, 1]) {
-    k.at(s * w * 0.5, seat + 0.075, start + 0.29, s * 3, () => k.tilt(0, 0, 0, -72, () => k.pillow(k.use('fabric', F.bedding), w * 0.92, 0.48, 0.2, s, F.bedding)));
+    k.at(s * w * 0.476, seat + 0.075, start + 0.29, s * 2, () => k.tilt(0, 0, 0, -72, () => k.pillow(k.use('fabric', F.bedding), w, 0.48, 0.2, s, F.bedding)));
     k.at(s * w * 0.48, seat + 0.265, start + 0.2, s * -4, () => k.tilt(0, 0, 0, -24, () => k.pillow(k.use('fabric', cover), 0.56, 0.46, 0.17, s * 3, F.cream)));
   }
   k.at(0.03, seat + 0.25, start + 0.36, 5, () => k.tilt(0, 0, 0, -30, () => k.pillow(k.use('fabric', accent), 0.5, 0.34, 0.14, 4, F.cream)));
@@ -46,26 +47,33 @@ function bed(k: Kit, w: number, length: number, base: Finish, cover: Finish, acc
 function archedHeadboard(k: Kit, w: number): void {
   const b = k.use('fabric', F.headGrey);
   const crown = (x: number) => 0.92 + 0.27 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / w, 2.6)), 0.62);
-  const step = 0.17;
+  const step = 0.2;
   // Diamond grid of buttons joined by soft seams.
   const relief = (x: number, y: number): number => {
     const a = (x + (y - 0.4)) / step;
     const c = (x - (y - 0.4)) / step;
     const da = Math.abs(a - Math.round(a));
     const dc = Math.abs(c - Math.round(c));
-    return -0.012 * Math.exp(-((Math.min(da, dc) / 0.07) ** 2)) - 0.022 * Math.exp(-((Math.hypot(da, dc) / 0.17) ** 2));
+    return -0.012 * Math.exp(-((Math.min(da, dc) / 0.1) ** 2)) - 0.022 * Math.exp(-((Math.hypot(da, dc) / 0.18) ** 2));
   };
-  b.surface(
-    84,
-    48,
-    (u, v) => {
-      const x = (u * 2 - 1) * w;
-      const y = 0.1 + (crown(x) - 0.1) * v;
-      const rim = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 22))) * Math.sqrt(Math.max(0, 1 - Math.pow(v, 26)));
-      return [x, y, 0.02 + rim * (0.085 + relief(x, y))];
-    },
-    { uv: [3, 2] },
-  );
+  const [nu, nv] = [128, 72];
+  const padded = (u: number, v: number, deep: number): V3 => {
+    const x = (u * 2 - 1) * w;
+    const y = 0.1 + (crown(x) - 0.1) * v;
+    const rim = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 22))) * Math.sqrt(Math.max(0, 1 - Math.pow(v, 26)));
+    return [x, y, 0.02 + rim * (0.085 + deep * relief(x, y))];
+  };
+  // The weave is measured along the padding, so that it keeps its size around the edges.
+  const measured = (n: number, line: (t: number) => V3): number[] => {
+    let sum = 0;
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const [p, q] = [line(i / n), line(Math.max(0, i - 1) / n)];
+      return (sum += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])) / 0.55;
+    });
+  };
+  const across = measured(nu, (t) => padded(t, 0.5, 0));
+  const upward = Array.from({ length: nu + 1 }, (_, i) => measured(nv, (t) => padded(i / nu, t, 0)));
+  b.surface(nu, nv, (u, v) => padded(u, v, 1), { map: (u, v) => [across[Math.round(u * nu)], upward[Math.round(u * nu)][Math.round(v * nv)]] });
   // Plain edge back to the wall.
   b.surface(40, 1, (u, v) => {
     const x = (u * 2 - 1) * w;

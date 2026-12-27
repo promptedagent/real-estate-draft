@@ -4,7 +4,7 @@ import { angleBetween, approach, clamp } from '../camera/orbit.ts';
 import { reducedMotion, rig } from '../camera/rig.ts';
 import { stage } from '../stage.ts';
 import { route, walk } from './collide.ts';
-import { APARTMENT } from './place.ts';
+import { APARTMENT, standAt } from './place.ts';
 import { roomAt } from './plan.ts';
 
 // First-person movement: keyboard, mouse look, touch stick and walks to a chosen room.
@@ -25,7 +25,7 @@ const KEYS: Record<string, 'ahead' | 'back' | 'left' | 'right' | 'turnLeft' | 't
 
 const held = new Set<string>();
 const velocity = { x: 0, z: 0, turn: 0 };
-let trip: { points: [number, number][]; heading: number } | null = null;
+let trip: { points: [number, number][]; yaw: number; pitch: number } | null = null;
 
 /** Touch stick, each axis from -1 to 1; y is forwards. */
 export const stick = { x: 0, y: 0 };
@@ -51,15 +51,12 @@ export function goToRoom(id: string): void {
   const room = tour.rooms.find((r) => r.id === id);
   if (!room || !active()) return;
   const w = rig.walker;
-  const heading = (room.heading * Math.PI) / 180;
+  const { x, z, yaw, pitch } = standAt(room, rig.size.width / rig.size.height);
   const points = route([w.x - APARTMENT.x, w.z - APARTMENT.z], room.position);
   if (!points || reducedMotion()) {
-    w.x = APARTMENT.x + room.position[0];
-    w.z = APARTMENT.z + room.position[1];
-    w.yaw = heading;
-    w.pitch = -0.04;
+    Object.assign(w, { x, z, yaw, pitch });
     trip = null;
-  } else trip = { points, heading };
+  } else trip = { points, yaw, pitch };
   stage.invalidate();
 }
 
@@ -76,7 +73,7 @@ function followTrip(dt: number): boolean {
   const w = rig.walker;
   const [x, z] = [w.x - APARTMENT.x, w.z - APARTMENT.z];
   const target = trip.points[0];
-  w.pitch = approach(w.pitch, -0.04, 3, dt);
+  w.pitch = approach(w.pitch, target ? -0.04 : trip.pitch, 3, dt);
   if (!target) {
     // Rolls to a stop while turning, otherwise the rest of the speed comes out afterwards.
     velocity.x = approach(velocity.x, 0, 9, dt);
@@ -84,9 +81,9 @@ function followTrip(dt: number): boolean {
     const [nx, nz] = walk(x, z, velocity.x * dt, velocity.z * dt);
     w.x = APARTMENT.x + nx;
     w.z = APARTMENT.z + nz;
-    const left = angleBetween(w.yaw, trip.heading);
+    const left = angleBetween(w.yaw, trip.yaw);
     w.yaw += left * (1 - Math.exp(-4.5 * dt));
-    if (Math.abs(left) < 0.01) trip = null;
+    if (Math.abs(left) < 0.01 && Math.abs(w.pitch - trip.pitch) < 0.005) trip = null;
     return true;
   }
   const [dx, dz] = [target[0] - x, target[1] - z];
@@ -98,7 +95,7 @@ function followTrip(dt: number): boolean {
   // Look where the path leads, one corner ahead when the next one is close.
   const ahead = distance < 0.7 && trip.points[1] ? trip.points[1] : target;
   const last = trip.points.length === 1 && distance < 0.9;
-  const yaw = last ? trip.heading : Math.atan2(-(ahead[0] - x), -(ahead[1] - z));
+  const yaw = last ? trip.yaw : Math.atan2(-(ahead[0] - x), -(ahead[1] - z));
   const off = angleBetween(w.yaw, yaw);
   w.yaw += off * (1 - Math.exp(-5 * dt));
   const pace = 2.3 * (last ? clamp(distance / 0.7, 0.35, 1) : 1) * clamp(1.25 - Math.abs(off) * 0.55, 0.25, 1);

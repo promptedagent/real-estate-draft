@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { tour } from '../../config/index.ts';
+import type { StandConfig } from '../../config/types.ts';
 import type { Walker } from '../camera/rig.ts';
 import { levelOf, massing } from '../reveal.ts';
 import { ORIGIN } from './plan.ts';
@@ -16,13 +17,14 @@ const world = (x: number, y: number, z: number): Vector3 => new Vector3(APARTMEN
 /** Visitors on narrow screens get a wider lens, otherwise rooms feel like corridors. */
 export const walkFov = (aspect: number): number => (aspect < 0.8 ? 74 : aspect < 1.3 ? 66 : 60);
 
-export function standAt(position: readonly [number, number], heading: number, aspect: number): Walker {
+export function standAt(stand: StandConfig, aspect: number): Walker {
+  const { heading, pitch = -2 } = (aspect < 0.8 && stand.upright) || stand;
   return {
-    x: APARTMENT.x + position[0],
+    x: APARTMENT.x + stand.position[0],
     y: APARTMENT.y + tour.eyeHeight,
-    z: APARTMENT.z + position[1],
+    z: APARTMENT.z + stand.position[1],
     yaw: (heading * Math.PI) / 180,
-    pitch: -0.03,
+    pitch: (pitch * Math.PI) / 180,
     fov: walkFov(aspect),
   };
 }

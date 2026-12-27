@@ -15,7 +15,8 @@ function front(k: Kit, look: Finish, x0: number, x1: number, y0: number, y1: num
 /** Black base units with a recessed grip channel under the worktop. */
 function base(k: Kit, units: readonly { from: number; to: number; rows: readonly number[] }[], x0: number, x1: number, depth: number): void {
   const b = k.use('solid', F.blackMatt);
-  b.box(x0, 0.1, 0, x1, 0.88, depth - 0.02, { skip: FACE.nz | FACE.ny });
+  // Open at the top, where the stone lies on it and the sink hangs into it.
+  b.box(x0, 0.1, 0, x1, 0.88, depth - 0.02, { skip: FACE.nz | FACE.ny | FACE.py });
   b.box(x0 + 0.01, 0, 0, x1 - 0.01, 0.1, depth - 0.075, { skip: FACE.nz | FACE.ny | FACE.py });
   k.use('solid', F.darkSteel).box(x0, 0.845, depth - 0.02, x1, 0.849, depth - 0.006, { skip: FACE.nz });
   for (const unit of units) {
@@ -31,6 +32,11 @@ function base(k: Kit, units: readonly { from: number; to: number; rows: readonly
   }
   // Line of light under the overhang of the worktop.
   k.strip([x0 + 0.02, 0.8785, depth + 0.004], [x1 - x0 - 0.04, 0, 0], [0, 0, 0.01], 0.34, { day: 0.6 });
+}
+
+/** Slanted bar of light in the corner under the wall units; it washes the stone behind the worktop. */
+function washLight(k: Kit, x0: number, x1: number): void {
+  k.strip([x0, 1.466, 0.05], [x1 - x0, 0, 0], [0, -0.011, 0.011], 2, { day: 0.8 });
 }
 
 /** Run along the bedroom wall. Local x is apartment x, z = 0 lies on the wall. */
@@ -70,12 +76,12 @@ function mainRun(k: Kit): void {
   uppers(3.6, 4.2, 1, 1.72);
   uppers(4.2, 5.25, 2);
   k.use('solid', F.sage).box(5.25, 1.48, 0, 5.6, 2.392, 0.33, { skip: FACE.nz });
-  const hood = k.use('solid', F.steel);
+  const hood = k.use('solid', { ...F.steel, rough: 0.52 });
   hood.box(3.602, 1.6, 0.012, 4.198, 1.7, 0.36, { skip: FACE.nz });
   hood.box(3.602, 1.575, 0.012, 4.198, 1.6, 0.47, { skip: FACE.nz });
   k.use('solid', F.darkSteel).box(3.66, 1.571, 0.05, 4.14, 1.575, 0.42, { skip: FACE.py });
-  k.strip([3.06, 1.4665, 0.27], [0.53, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
-  k.strip([4.21, 1.4665, 0.27], [1.02, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
+  washLight(k, 3.06, 3.59);
+  washLight(k, 4.21, 5.55);
 
   // Towel over the bar of the oven.
   const cloth = k.use('fabric', F.drape);
@@ -130,10 +136,11 @@ function sideRun(k: Kit): void {
   top.box(hx1, 0.88, 0.004, X(-4.42), 0.92, 0.61, { skip: FACE.nz });
   top.box(hx0, 0.88, 0.004, hx1, 0.92, hz0, { skip: FACE.nz | FACE.px | FACE.nx });
   top.box(hx0, 0.88, hz1, hx1, 0.92, 0.61, { skip: FACE.px | FACE.nx });
-  top.rect([X(-5.99), 0.92, 0.012], [1.57, 0, 0], [0, 0.56, 0]);
+  // Another part of the slab, turned round, so that the veins of the two walls differ.
+  top.rect([X(-5.99), 0.92, 0.012], [1.57, 0, 0], [0, 0.56, 0], { uv: [1.42, 0.1, 0.44, 0.45] });
 
   // Double bowl.
-  const bowl = k.use('solid', F.blackMatt);
+  const bowl = k.use('solid', F.sink);
   const mid = (hx0 + hx1) / 2;
   for (const [a, b] of [[hx0, mid - 0.012], [mid + 0.012, hx1]]) {
     bowl.rect([a, 0.72, hz1], [b - a, 0, 0], [0, 0, hz0 - hz1]);
@@ -141,8 +148,8 @@ function sideRun(k: Kit): void {
     bowl.rect([b, 0.72, hz1], [a - b, 0, 0], [0, 0.2, 0]);
     bowl.rect([a, 0.72, hz1], [0, 0, hz0 - hz1], [0, 0.2, 0]);
     bowl.rect([b, 0.72, hz0], [0, 0, hz1 - hz0], [0, 0.2, 0]);
-    k.use('solid', F.steel).disc((a + b) / 2, 0.7215, (hz0 + hz1) / 2, 0.042, 20);
-    k.use('solid', F.blackMatt);
+    k.use('solid', F.darkSteel).disc((a + b) / 2, 0.7215, (hz0 + hz1) / 2, 0.042, 20);
+    k.use('solid', F.sink);
   }
   bowl.box(mid - 0.012, 0.72, hz0, mid + 0.012, 0.915, hz1);
   const tap = k.use('solid', F.chrome);
@@ -160,7 +167,7 @@ function sideRun(k: Kit): void {
   k.use('solid', F.sage).box(X(-5.67), 1.48, 0, X(-4.42), 2.392, 0.33, { skip: FACE.nz });
   front(k, F.sage, X(-5.67), X(-5.05), 1.468, 2.392, 0.33);
   front(k, F.sage, X(-5.05), X(-4.42), 1.468, 2.392, 0.33);
-  k.strip([X(-5.6), 1.4665, 0.27], [1.16, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
+  washLight(k, X(-5.94), X(-4.44));
 
   // Housing with the dark fridge.
   const h = k.use('solid', F.graphite);

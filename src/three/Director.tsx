@@ -4,14 +4,14 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { mainBuilding, project, tour } from '../config/index.ts';
 import { useApp, type AppState } from '../state/store.ts';
 import { approach, clamp } from './camera/orbit.ts';
-import { BUILDING_BOX, floorOrbit, insetsFor, presetById, presetOrbit, through } from './camera/framing.ts';
+import { BUILDING_BOX, floorOrbit, insetsFor, presetById, presetOrbit, through, type Outline } from './camera/framing.ts';
 import { reducedMotion, rig } from './camera/rig.ts';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
-import { anchorOf, rayBox, unitAreas } from './exterior/massing.ts';
+import { rayBox, unitAreas } from './exterior/massing.ts';
 import { goToRoom, rest, updateWalk } from './interior/controls.ts';
 import { APARTMENT, ENTRY, standAt, walkFov } from './interior/place.ts';
 import { roomAt } from './interior/plan.ts';
-import { labels } from './labels.ts';
+import { labels, type Pin, type Spot } from './labels.ts';
 import { apartment, highlight, levelOf, massing, reveal, showApartment } from './reveal.ts';
 import { heading, stage } from './stage.ts';
 
@@ -113,18 +113,18 @@ function toBuilding(s: AppState, from: AppState['view']): void {
   rig.orbitTo(target, from === 'floor' ? 1.7 : 1.9, arrive);
 }
 
-/** Centre of the chosen home. The drawn plan can still be the one of another storey. */
-const anchorFor = (level: number, unit: string | null) => {
-  const area = unitAreas(mainBuilding, massing, levelOf(level).config).find((u) => u.id === unit);
-  return area && anchorOf(area.rects);
-};
+/** Outline of the chosen home. The drawn plan can still be the one of another storey. */
+const outlineOf = (level: number, unit: string | null): Outline | undefined =>
+  unitAreas(mainBuilding, massing, levelOf(level).config)
+    .find((u) => u.id === unit)
+    ?.rects.reduce(([a, b, c, d], [x0, z0, x1, z1]) => [Math.min(a, x0), Math.min(b, z0), Math.max(c, x1), Math.max(d, z1)]);
 
 function toFloor(s: AppState, instant = false): void {
   const level = s.level!;
   const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-  const anchor = anchorFor(level, s.unit);
+  const target = floorOrbit(level, rig.size, insets, outlineOf(level, s.unit));
   rig.setInsets(insets);
-  rig.setLimits({ elevation: [0.3, 1.35], distance: [14, 150] });
+  rig.setLimits({ elevation: [0.3, 1.35], distance: [14, Math.max(150, target.distance * 1.15)] });
   window.clearTimeout(timer);
   showApartment(level === tour.level);
   highlight(null);
@@ -132,7 +132,7 @@ function toFloor(s: AppState, instant = false): void {
   const inside = !instant && level === tour.level && rig.mode !== 'orbit' && indoors();
   reveal(level, { instant, duration: inside ? 0.7 : undefined });
   depart();
-  const fly = () => rig.orbitTo(floorOrbit(level, rig.size, insets, anchor), instant ? 0.01 : 1.7, arrive);
+  const fly = () => rig.orbitTo(target, instant ? 0.01 : 1.7, arrive);
   if (inside) {
     rig.stop();
     later(520, fly);
@@ -160,10 +160,9 @@ function toTour(s: AppState): void {
   }
   showApartment(true);
   reveal(null, { duration: 1.1 });
-  const { position, heading } = tour.spawn;
   const camera = rig.camera!;
   const near = camera.position.distanceTo(ENTRY.points[0]) < 24;
-  rig.glideTo(ENTRY.points, ENTRY.looks, standAt(position, heading, aspect), near ? 4.2 : 5.4, () => {
+  rig.glideTo(ENTRY.points, ENTRY.looks, standAt(tour.spawn, aspect), near ? 4.2 : 5.4, () => {
     const { startRoom } = useApp.getState();
     useApp.getState().set({ room: 'living', startRoom: null });
     arrive();
@@ -203,9 +202,8 @@ function react(s: AppState, p: AppState): void {
     else if (s.apartmentReady !== p.apartmentReady) showApartment(s.level === tour.level);
     else if (s.unit !== p.unit) {
       const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-      const anchor = anchorFor(s.level!, s.unit);
       rig.setInsets(insets);
-      rig.orbitTo(floorOrbit(s.level!, rig.size, insets, anchor), 1.1, arrive);
+      rig.orbitTo(floorOrbit(s.level!, rig.size, insets, outlineOf(s.level!, s.unit)), 1.1, arrive);
     }
     return;
   }
@@ -215,8 +213,43 @@ function react(s: AppState, p: AppState): void {
 }
 
 const point = new Vector3();
-const MOON_INDOORS = heading(14, 11);
+/** Over the plain beside the mountains, in view from the loggia. */
+const MOON_INDOORS = heading(-23, 16);
 let moonGoal = stage.moon.value.clone();
+
+/** Projects a point of the scene to pixels of the window, null behind the camera. */
+function toWindow({ x, y, z }: Spot): [number, number] | null {
+  point.set(x, y, z).project(rig.camera!);
+  return point.z > 1 ? null : [((point.x + 1) / 2) * rig.size.width, ((1 - point.y) / 2) * rig.size.height];
+}
+
+const MARGIN = 8;
+function placeLabel({ element, point: at, target, rise = 0, visible }: Pin, eye: Vector3): void {
+  const { style, offsetWidth, offsetHeight } = element;
+  const place = visible && !visible(eye) ? null : toWindow(at);
+  const goal = place && target && toWindow(target);
+  let shown = place !== null;
+  if (place) {
+    // The part of the window that panels leave free. No plate is cut by its edge.
+    const { left, right, top, bottom } = rig.insetsGoal;
+    const [w, h] = [offsetWidth / 2, offsetHeight / 2];
+    const [x0, x1, y0, y1] = [left + w, rig.size.width - right - w, top + h, rig.size.height - bottom - h];
+    let [x, y] = [place[0], place[1] - rise];
+    if (goal) {
+      shown = goal[0] > left && goal[0] < rig.size.width - right && goal[1] > top && goal[1] < rig.size.height - bottom;
+      x = clamp(x, x0 + MARGIN, x1 - MARGIN);
+      y = clamp(y, y0 + MARGIN, y1 - MARGIN);
+      const [dx, dy] = [goal[0] - x, goal[1] - y];
+      const length = Math.hypot(dx, dy) || 1;
+      const from = Math.min((w * length) / Math.abs(dx), (h * length) / Math.abs(dy));
+      style.setProperty('--turn', `${Math.atan2(dy, dx).toFixed(4)}rad`);
+      style.setProperty('--from', `${from.toFixed(1)}px`);
+      style.setProperty('--reach', `${Math.max(0, length - from).toFixed(1)}px`);
+    } else shown = x >= x0 && x <= x1 && y >= y0 && y <= y1;
+    style.transform = `translate(-50%, -50%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+  style.visibility = shown ? 'visible' : 'hidden';
+}
 
 /** Every view has its own place for the moon, beside the building instead of behind it. */
 function placeMoon(s: AppState): void {
@@ -308,12 +341,7 @@ export function Director() {
       busy = true;
     }
 
-    for (const { element, point: at, visible } of labels.values()) {
-      point.set(at.x, at.y, at.z).project(rig.camera!);
-      const hidden = (visible && !visible(eye)) || point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1;
-      element.style.transform = `translate(-50%, -50%) translate(${(((point.x + 1) / 2) * rig.size.width).toFixed(1)}px, ${(((1 - point.y) / 2) * rig.size.height).toFixed(1)}px)`;
-      element.style.visibility = hidden ? 'hidden' : 'visible';
-    }
+    for (const pin of labels.values()) placeLabel(pin, eye);
 
     stage.running = busy;
     if (busy) {

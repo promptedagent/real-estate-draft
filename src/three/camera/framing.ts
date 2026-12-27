@@ -72,26 +72,28 @@ export function through(o: Orbit, { width, height }: Size, insets: Insets, [px, 
   return new Vector3(-sa * ce + ca * right - sa * se * up, -se + ce * up, -ca * ce - sa * right - ca * se * up).normalize();
 }
 
-/** Looks down on an opened storey. Narrow windows view it from its end, so it fills the height. */
-export function floorOrbit(level: number, size: Size, insets: Insets, focus?: readonly [number, number]): Orbit {
+/** A rectangle on the ground: x0, z0, x1, z1. */
+export type Outline = readonly [number, number, number, number];
+
+/** Looks down on an opened storey or on one home of it. Narrow windows view it from its end, so it fills the height. */
+export function floorOrbit(level: number, size: Size, insets: Insets, home?: Outline): Orbit {
   const l = levelOf(level);
-  const free = (size.width - insets.left - insets.right) / (size.height - insets.top - insets.bottom);
-  const upright = free < 0.95;
-  const box: Bounds = { min: [l.slabX0, l.y, -massing.depth - massing.balcony], max: [l.slabX1, l.y + 1.2, massing.balcony] };
+  // The same side for the storey and its homes, so that the building does not turn when one is chosen.
+  const whole = insetsFor('floor', size);
+  const upright = (size.width - whole.left - whole.right) / (size.height - whole.top - whole.bottom) < 0.95;
+  const [x0, z0, x1, z1] = home ?? [l.slabX0, -massing.depth - massing.balcony, l.slabX1, massing.balcony];
   const orbit: Orbit = {
     azimuth: (upright ? 90 : 14) * RAD,
     elevation: (upright ? 62 : 52) * RAD,
     distance: 60,
-    x: (l.slabX0 + l.slabX1) / 2,
+    x: (x0 + x1) / 2,
     y: l.y,
-    z: -massing.depth / 2,
+    z: (z0 + z1) / 2,
     fov: 32,
   };
-  orbit.distance = fitDistance(orbit, box, size.width, size.height, insets, 0.96);
-  if (focus) {
-    orbit.x += (focus[0] - orbit.x) * 0.62;
-    orbit.z += (focus[1] - orbit.z) * 0.62;
-    orbit.distance *= upright ? 0.66 : 0.68;
-  }
+  const fill = home ? (upright ? 0.88 : 0.72) : 0.96;
+  const distance = fitDistance(orbit, { min: [x0, l.y, z0], max: [x1, l.y + 1.2, z1] }, size.width, size.height, insets, fill);
+  // A small home keeps some of its neighbours around it.
+  orbit.distance = home ? Math.max(distance, 26) : distance;
   return orbit;
 }

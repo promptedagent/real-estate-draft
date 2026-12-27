@@ -20,7 +20,7 @@ export const INTERIOR = {
   stoneDark: { light: 'atlas', tile: 2.4, mean: 0.11 },
   stoneWhite: { light: 'atlas', tile: 2.4, mean: 0.67 },
   tileGrey: { light: 'atlas', tile: 1.2, mean: 0.11 },
-  stoneBlack: { light: 'atlas', tile: 1.6, mean: 0.018 },
+  stoneBlack: { light: 'atlas', tile: 1.6, mean: 0.036 },
   solid: { light: 'vertex' },
   fabric: { light: 'vertex', tile: 0.55, mean: 0.8 },
   wood: { light: 'vertex', tile: 0.9, mean: 0.65 },
@@ -66,6 +66,7 @@ export const F = {
   steel: finish('#b4b6b7', 0.3, 1),
   chrome: finish('#d9dcde', 0.08, 1),
   darkSteel: finish('#4a4c50', 0.36, 0.85),
+  sink: finish('#8c8f92', 0.42, 0.9),
   bronze: finish('#8a6b4a', 0.3, 1),
   brass: finish('#b08d57', 0.26, 1),
   /** Fronts of the lower kitchen units: black with enough light in it to show their edges. */

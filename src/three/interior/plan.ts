@@ -109,7 +109,8 @@ export const OBSTACLES: Readonly<Record<string, Rect>> = {
   wardrobe2: [5, -12.6, 5.6, -10.2],
   loggiaSofa: [0, 0.22, 0.86, 2.48],
   loggiaTable: [1.15, 0.9, 1.75, 1.9],
-  loggiaPlant: [5.22, 0.02, 5.6, 0.4],
+  // Up to the glass: nobody fits behind the pot.
+  loggiaPlant: [5.22, 0, 5.6, 0.81],
   loggiaTree: [4.54, 2.19, 4.96, 2.62],
   lanterns: [4.07, 2.27, 4.43, 2.54],
   column: [5.4, 1.15, 5.85, 1.6],

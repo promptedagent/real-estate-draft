@@ -1,5 +1,5 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
-import { book, draped, drape, fig, floorLamp, lantern, olive, pendant, picture, vessel } from './decor.ts';
+import { book, drape, fig, floorLamp, lantern, olive, pendant, picture, vessel } from './decor.ts';
 import { F, mix, noise, smooth, type Finish, type Kit, type Print } from './kit.ts';
 import { CEILING } from './shell.ts';
 
@@ -21,6 +21,65 @@ function tufted(k: Kit, look: Finish, x0: number, x1: number, z0: number, z1: nu
   }
 }
 
+/** Where a cloth rests on such a seat: over the middle of the squares, dipping into the seams between them. */
+function restsAt(x: number, z: number, x0: number, x1: number, z0: number, z1: number, y1: number, size: number): number {
+  const square = (p: number, a: number, b: number): [number, number] => {
+    const n = Math.max(1, Math.round((b - a) / size));
+    const t = Math.min(n, Math.max(0, ((p - a) / (b - a)) * n));
+    const line = Math.round(t);
+    // The outer edges are no seams.
+    return [(t - Math.min(n - 1, Math.floor(t))) * 2 - 1, line === 0 || line === n ? 1 : (Math.abs(t - line) * (b - a)) / n];
+  };
+  const [a, da] = square(x, x0, x1);
+  const [c, dc] = square(z, z0, z1);
+  const seam = (d: number) => Math.exp(-((d / 0.017) ** 2));
+  return y1 + 0.014 * (1 - a * a) * (1 - c * c) - 0.012 * Math.max(seam(da), seam(dc));
+}
+
+/** Knitted throw, folded once, over the open side of the long seat. */
+function blanket(k: Kit, x0: number, x1: number, z0: number, z1: number, y1: number, size: number): void {
+  const [hem, r, side] = [0.17, 0.045, x0 - 0.026];
+  const hang = y1 + 0.006 - r - hem;
+  const bend = (r * Math.PI) / 2;
+  const reach = hang + bend + 0.66;
+  const middle = 1.4;
+  const wave = (s: number, t: number): number => {
+    const g = (c: number, w: number, a: number, b: number, p: number) => a * Math.exp(-(((t - c - b * Math.sin(s * 3.1 + p)) / w) ** 2));
+    const loose = 0.6 + 0.75 * smooth(hang + bend + 0.1, 0, s);
+    return loose * (g(0.2, 0.06, 0.017, 0.035, 0.4) + g(0.47, 0.05, 0.012, 0.05, 2.1) + g(0.76, 0.07, 0.019, 0.03, 4)) + 0.0025 * noise(s * 9, t * 7, 3);
+  };
+  /** `layer` 0 is the lower fold, which shows a little on all sides. */
+  const at = (s: number, t: number, layer: number): V3 => {
+    const width = 0.47 + 0.028 * (1 - layer);
+    const z = middle + (t - 0.5) * width + 0.012 * Math.sin(s * 5 + t) + (layer - 1) * 0.004;
+    const off = 0.003 + layer * 0.007 + wave(s, t);
+    if (s < hang) return [side - off, hem + s, z];
+    if (s < hang + bend) {
+      const a = (s - hang) / r;
+      return [side + r - Math.cos(a) * (r + off), hem + hang + Math.sin(a) * (r + off), z];
+    }
+    const x = side + r + s - hang - bend;
+    return [x, mix(hem + hang + r, restsAt(x, z, x0, x1, z0, z1, y1, size), smooth(0, 0.07, s - hang - bend)) + off, z];
+  };
+  for (const layer of [0, 1]) {
+    const from = layer ? 0 : 0.02;
+    const to = reach + (layer ? 0 : 0.022);
+    k.use('fabric', F.cream).surface(72, 36, (u, v) => at(mix(from, to, u), 1 - v, layer), { uv: [(to - from) / 0.55, 0.47 / 0.55] });
+  }
+  // Rolled edge along both long sides, fringe at both ends.
+  for (const t of [0, 1]) k.use('fabric', F.cream).tube(Array.from({ length: 73 }, (_, i) => at((i / 72) * reach, t, 0.6)), 0.0055, 6);
+  const rand = random(37);
+  for (let i = 0; i < 44; i++) {
+    const t = (i + 0.5) / 44;
+    const [low, high] = [at(0, t, 1), at(reach, t, 1)];
+    const drift = () => (rand() - 0.5) * 0.012;
+    const l = 0.045 + rand() * 0.014;
+    k.use('fabric', F.cream).tube([low, [low[0] - 0.002, low[1] - l, low[2] + drift()]], 0.0021, 4, false);
+    const tip = high[0] + l;
+    k.use('fabric', F.cream).tube([high, [tip, restsAt(tip, high[2], x0, x1, z0, z1, y1, size) + 0.004, high[2] + drift()]], 0.0021, 4, false);
+  }
+}
+
 /** Corner sofa. Local x runs along the back, the seat faces +z, the long seat is on the left. */
 function sofa(k: Kit): void {
   const W = 1.35;
@@ -31,14 +90,15 @@ function sofa(k: Kit): void {
   base.roundedBox(0, 0.2, D / 2, 2 * W, 0.18, D, 0.03, { corner: 2, skip: FACE.ny });
   base.roundedBox((split - W) / 2, 0.2, (D + L) / 2 - 0.02, W + split, 0.18, L - D + 0.04, 0.03, { corner: 2, skip: FACE.ny });
   tufted(k, F.sofa, split, W - 0.2, 0.24, D + 0.01, 0.27, 0.44, 0.235);
-  tufted(k, F.sofa, -W + 0.01, split - 0.004, 0.24, L + 0.01, 0.27, 0.44, 0.235);
+  const long = [-W + 0.01, split - 0.004, 0.24, L + 0.01] as const;
+  tufted(k, F.sofa, ...long, 0.27, 0.44, 0.235);
   const body = k.use('fabric', F.sofa);
   body.roundedBox(0, 0.51, 0.12, 2 * W, 0.6, 0.24, 0.07, { corner: 4, skip: FACE.ny });
   body.roundedBox(W - 0.1, 0.42, D / 2 + 0.02, 0.2, 0.4, D - 0.02, 0.08, { corner: 4, puff: [0.012, 0.01, 0], skip: FACE.ny });
-  // Loose back cushions.
+  // Loose back cushions, pressed against each other.
   for (const [i, x] of [-0.86, 0, 0.84].entries()) {
     k.tilt(x, 0.44, 0.36, -13, () => {
-      k.use('fabric', F.sofa).roundedBox(0, 0.21, 0, 0.84, 0.43, 0.2, 0.08, {
+      k.use('fabric', F.sofa).roundedBox(0, 0.21, 0, 0.89, 0.43, 0.2, 0.07, {
         corner: 4,
         mid: 5,
         puff: [0.01, 0.015, 0.035],
@@ -62,8 +122,7 @@ function sofa(k: Kit): void {
     const cover = (): void => (typeof look === 'string' ? k.pillow(k.use('print', { ...F.plain, rough: 0.95 }), size, size, 0.17, i, F.cream, look) : k.pillow(k.use('fabric', look), size, size, 0.18, i, look));
     k.at(x, 0.45, z, yaw, () => k.tilt(0, 0, 0, lean, () => k.roll(0, size * 0.49, 0, i % 2 ? 4 : -5, cover)));
   });
-  // Throw over the long seat, hanging down on its open side.
-  k.frame.at(0, 0, 1.42, 0, () => draped(k, F.drape, [[-1.372, 0.2], [-1.372, 0.43], [-1.33, 0.466], [-0.56, 0.466]], 0.62, 0.007, 0.055));
+  blanket(k, ...long, 0.44, 0.235);
   for (const [x, z] of [[W - 0.1, 0.1], [W - 0.1, D - 0.1], [-W + 0.1, 0.1], [-W + 0.1, L - 0.1], [split - 0.1, L - 0.1]]) {
     k.leg(F.walnut, [x * 1.015, z + (z > 0.5 ? 0.02 : -0.01)], [x, 0.12, z], 0.012, 0.024);
   }
@@ -176,7 +235,7 @@ function media(k: Kit): void {
 
 function airConditioner(k: Kit, x: number, y: number): void {
   k.frame.at(x, y, 0, 0, () => {
-    k.use('solid', F.plastic).roundedBox(0, 0.145, 0.105, 0.92, 0.29, 0.21, 0.035, { corner: 4, mid: 4 });
+    k.use('solid', { ...F.plastic, rough: 0.72 }).roundedBox(0, 0.145, 0.105, 0.92, 0.29, 0.21, 0.035, { corner: 4, mid: 4 });
     k.use('solid', F.greyPanel).box(-0.4, 0.028, 0.196, 0.4, 0.05, 0.2075, { skip: FACE.nz });
     k.use('solid', F.plastic).box(-0.4, 0.036, 0.206, 0.4, 0.04, 0.214, { skip: FACE.nz });
   });
@@ -325,8 +384,8 @@ function loggia(k: Kit): void {
       k.frame.at(0, 0.008, -0.1, 0, () => vessel(k, F.charcoal, 0.05, 0.16, 0.9));
     });
   });
-  // Tall leaves in a stone pot beside the glazing.
-  k.frame.at(5.41, 0, 0.21, 0, () => {
+  // Tall leaves in a stone pot between the glazing and the column. They lean into the loggia, never towards the glass.
+  k.frame.at(5.41, 0, 0.62, 0, () => {
     k.loft(k.use('solid', F.charcoal), [{ y: 0, rx: 0.13, e: 4 }, { y: 0.02, rx: 0.14, e: 4 }, { y: 0.4, rx: 0.17, e: 4 }, { y: 0.405, rx: 0.165, e: 4 }], { seg: 28, rows: 2, top: false });
     k.use('solid', F.soil).disc(0, 0.37, 0, 0.155, 20);
     const rand = random(29);
@@ -334,7 +393,8 @@ function loggia(k: Kit): void {
       const t = i / 16;
       const yaw = i * 2.4 + rand() * 0.5;
       const length = mix(0.62, 1.05, 1 - Math.abs(t - 0.6)) * (0.85 + rand() * 0.25);
-      k.leaf(i % 4 === 0 ? F.leaf : F.leafDark, length, 0.11 + rand() * 0.05, yaw, mix(0.45, 0.06, t), 0.35 + rand() * 0.45, [Math.cos(yaw) * 0.04, 0.36, Math.sin(yaw) * 0.04]);
+      const free = mix(0.28, 1, smooth(0, 0.9, -Math.cos(yaw)));
+      k.leaf(i % 4 === 0 ? F.leaf : F.leafDark, length, 0.11 + rand() * 0.05, yaw, mix(0.45, 0.06, t) * free, (0.35 + rand() * 0.45) * free, [Math.cos(yaw) * 0.04, 0.36, Math.sin(yaw) * 0.04]);
     }
   });
 }

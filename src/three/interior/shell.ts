@@ -243,6 +243,10 @@ function slider(k: Kit, width: number, { panels, open, height = WINDOW_HEAD }: S
   f.box(t, height - t, -d, width - t, height, d);
   f.box(t, 0.004, -d, width - t, 0.022, d);
   f.box(t, 0.022, -0.004, width - t, 0.032, 0.004);
+  // Lining of the opening from the frame to the face of the wall.
+  const [face, slim] = [-0.119, 0.012];
+  f.box(0, height - slim, face, width, height + 0.004, -d, { skip: FACE.pz });
+  for (const x of [0, width - slim]) f.box(x, 0, face, x + slim, height - slim, -d, { skip: FACE.pz | FACE.py | FACE.ny });
   const w = (width - 2 * t) / panels;
   for (let i = 0; i < panels; i++) {
     const moved = open?.index === i;
@@ -292,6 +296,8 @@ function door(k: Kit, width: number, thickness: number, look: Finish, options: {
   put(0, 0, -half, lining, head, half);
   put(width - lining, 0, -half, width, head, half);
   put(lining, head - lining, -half, width - lining, head, half);
+  // Threshold under a door that leads outside.
+  if (!options.open) put(lining, 0, -half, width - lining, 0.01, half);
   for (const z of [-1, 1]) {
     const [z0, z1] = z > 0 ? [half, half + proud] : [-half - proud, -half];
     put(-arch + 0.01, 0, z0, 0.012, head + arch - 0.01, z1);

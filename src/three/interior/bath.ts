@@ -59,10 +59,12 @@ function shower(k: Kit): void {
   c.cylinder(0.36, -13.12, 2.135, 2.15, 0.115, 0.115, 32, { bottom: true });
   c.box(0.012, 1.02, -13.27, 0.085, 1.075, -12.97);
   for (const z of [-13.28, -12.96]) k.tilt(0.06, 1.047, z, 90, () => c.cylinder(0, 0, -0.015, 0.015, 0.024, 0.024, 20, { bottom: true }));
-  k.use('solid', F.greyPanel).tube([[0.07, 1.02, -13.05], [0.1, 0.72, -13], [0.12, 0.82, -12.96], [0.1, 1.45, -12.97]], 0.0065, 8);
+  // Hand shower in a holder that slides on the riser.
+  const hose: V3[] = [[0.075, 1.02, -13.04], [0.1, 0.84, -13.02], [0.135, 0.73, -13.03], [0.165, 0.76, -13.06], [0.17, 0.95, -13.09], [0.15, 1.24, -13.11], [0.128, 1.44, -13.12]];
+  k.use('solid', F.greyPanel).tube(hose, 0.0065, 8);
   k.use('solid', F.chrome);
-  k.tilt(0.1, 1.45, -12.97, 25, () => c.roundedBox(0, 0.08, 0.012, 0.075, 0.17, 0.024, 0.012, { corner: 3 }));
-  c.box(0.012, 1.44, -12.985, 0.09, 1.47, -12.955);
+  c.roundedBox(0.085, 1.455, -13.12, 0.075, 0.05, 0.044, 0.008, { corner: 2 });
+  k.roll(0.126, 1.45, -13.12, -20, () => c.roundedBox(0, 0.085, 0, 0.024, 0.2, 0.07, 0.011, { corner: 3 }));
   // Shelf in the corner.
   k.use('solid', F.black).box(0.012, 1.16, Z0 + 0.012, 0.3, 1.172, Z0 + 0.13);
   for (const [x, r, h, look] of [[0.07, 0.03, 0.2, F.amber], [0.145, 0.028, 0.18, F.ceramic], [0.225, 0.033, 0.13, F.charcoal]] as const) {
@@ -114,30 +116,10 @@ function vanity(k: Kit): void {
   for (const [a, c] of [[x0, mid], [mid, x1]]) b.box(a + 0.003, 0.503, back + 0.45, c - 0.003, 0.806, back + 0.468, { skip: FACE.nz });
   k.use('stoneBlack', { ...F.plain, rough: 0.2 }).box(x0 - 0.006, 0.82, back, x1, 0.845, back + 0.48, { skip: FACE.nz | FACE.px });
 
-  // Vessel basin: outer shell, inner shell and the rim between them.
+  // Vessel basin in one piece: up the outside, over the rounded rim and down the inside.
   k.frame.at(mid, 0.845, back + 0.25, 0, () => {
-    const c = k.use('solid', F.ceramic);
-    k.loft(
-      c,
-      [
-        { y: 0, rx: 0.13, rz: 0.09, e: 2.4 },
-        { y: 0.02, rx: 0.165, rz: 0.12, e: 2.5 },
-        { y: 0.08, rx: 0.205, rz: 0.155, e: 2.6 },
-        { y: 0.125, rx: 0.215, rz: 0.165, e: 2.6 },
-      ],
-      { seg: 40, rows: 3, top: false },
-    );
-    k.loft(
-      c,
-      [
-        { y: 0.025, rx: 0.11, rz: 0.075, e: 2.4 },
-        { y: 0.04, rx: 0.15, rz: 0.11, e: 2.5 },
-        { y: 0.09, rx: 0.195, rz: 0.146, e: 2.6 },
-        { y: 0.125, rx: 0.207, rz: 0.157, e: 2.6 },
-      ],
-      { seg: 40, rows: 3, top: false, inside: true },
-    );
-    k.loft(c, [{ y: 0.125, rx: 0.215, rz: 0.165, e: 2.6 }, { y: 0.1255, rx: 0.207, rz: 0.157, e: 2.6 }], { seg: 40, rows: 1, top: false, bottom: false });
+    const shell = [[0, 0.13], [0.02, 0.165], [0.08, 0.205], [0.116, 0.2145], [0.123, 0.2138], [0.1265, 0.2105], [0.123, 0.2072], [0.116, 0.206], [0.085, 0.193], [0.04, 0.15], [0.025, 0.11]];
+    k.loft(k.use('solid', F.ceramic), shell.map(([y, rx], i) => ({ y, rx, rz: rx - (i === 0 || i === 10 ? 0.037 : 0.048), e: 2.55 })), { seg: 44, rows: 2, bottom: false });
     k.use('solid', F.chrome).disc(0, 0.0275, 0, 0.022, 18);
   });
   const tap = k.use('solid', F.chrome);

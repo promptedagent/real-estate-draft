@@ -20,7 +20,7 @@ export const roomCentre = (id: string): [number, number] => {
 
 const box = ([x0, z0, x1, z1]: Rect) => ({ x: x0, y: z0, width: x1 - x0, height: z1 - z0 });
 /** Things that are built in or stand on the floor; the rest would only clutter the drawing. */
-const SKIP = new Set(['bathDoor', 'column', 'planter', 'diningChairs', 'floorLamp', 'fig', 'loggiaTree', 'lanterns']);
+const SKIP = new Set(['bathDoor', 'column', 'planter', 'diningChairs', 'floorLamp', 'fig', 'loggiaPlant', 'loggiaTree', 'lanterns']);
 const furniture = Object.entries(OBSTACLES).filter(([name]) => !SKIP.has(name));
 
 function Doors() {

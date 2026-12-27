@@ -239,6 +239,10 @@ void main() {
   if (vFinish.y > 0.0) {
     // Cloth and opal glass: brightest where the bulb is, darker towards the rim.
     float weave = texture2D(uGrain, onPlane(vWorldP, n) * vec2(5.0, 9.0)).b - 0.5;
+    // A narrow hem at both ends.
+    float hem = min(vMapUv.y, 1.0 - vMapUv.y);
+    float soft = max(fwidth(vMapUv.y), 1e-4);
+    lit *= 1.0 - 0.3 * (1.0 - smoothstep(0.03 - soft, 0.03 + soft, hem));
     lit *= (0.62 + 0.62 * exp(-pow((vMapUv.y - 0.45) * 2.3, 2.0))) * (0.8 + 0.28 * max(-dot(eye, n), 0.0)) * (1.0 + weave * 0.1);
   }
   finish(vec3(0.62, 0.60, 0.56) * (1.0 - 0.6 * on) + lit, 1.0);
@@ -342,10 +346,10 @@ void main() {
   #elif defined(PLASTER)
   if (uFine > 0.5) {
     // Rolled paint: a fine stipple, and a hand that was not perfectly even.
-    vec3 stipple = texture2D(uGrain, spot * 2.3).rgb - 0.5;
-    vec3 broad = texture2D(uGrain, spot * 0.23).rgb - 0.5;
-    m = lean(m, stipple.rg * 0.085 + broad.rg * 0.012);
-    albedo *= 1.0 + stipple.b * 0.022 + broad.b * 0.016;
+    vec3 stipple = texture2D(uGrain, spot * 6.1).rgb - 0.5;
+    float broad = texture2D(uGrain, spot * 0.23).b - 0.5;
+    m = lean(m, stipple.rg * 0.032);
+    albedo *= 1.0 + stipple.b * 0.018 + broad * 0.012;
   }
   #elif defined(PLAIN)
   if (uFine > 0.5) {
@@ -363,6 +367,8 @@ void main() {
     }
   }
   #elif defined(SLAB)
+  // Polished black stone is a deep grey next to painted black.
+  albedo = albedo * 0.62 + vec3(0.0265, 0.025, 0.0235);
   if (uFine > 0.5) {
     vec3 speck = texture2D(uGrain, spot * 3.7).rgb - 0.5;
     m = lean(m, speck.rg * 0.005);
@@ -403,6 +409,11 @@ void main() {
     glint = pow(max(dot(m, normalize(uSun - eye)), 0.0), tight) * (tight + 2.0) * 0.011 * exposed * (1.0 - matt);
   }
   light *= 1.0 + 0.35 * uOpened * (1.0 - 0.4 * uNight);
+
+  // Narrow tubes and rims turn away within a pixel or two. Their reflection is spread as far, so it does not break into dots.
+  vec3 bendX = dFdx(n);
+  vec3 bendY = dFdy(n);
+  rough = sqrt(sqrt(min(1.0, pow(rough, 4.0) + min(0.5 * (dot(bendX, bendX) + dot(bendY, bendY)), 0.2))));
 
   float facing = clamp(-dot(eye, m), 0.0, 1.0);
   #ifdef CLOTH

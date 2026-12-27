@@ -58,9 +58,7 @@ export function floorLamp(k: Kit): void {
 
 /** Drum of cloth around a bulb. */
 export function shade(k: Kit, y0: number, y1: number, r0: number, r1: number, power: number, day: number): void {
-  k.loft(k.use('glow', F.warm).set('aFinish', day, 0.5), [{ y: y0, rx: r0 }, { y: y1, rx: r1 }], { seg: 36, rows: 4, bottom: false, top: false });
-  const rim = k.use('solid', F.cream);
-  for (const [y, r] of [[y0, r0], [y1, r1]]) rim.tube(Array.from({ length: 37 }, (_, i): V3 => [Math.cos((i / 36) * TAU) * r, y, Math.sin((i / 36) * TAU) * r]), 0.0028, 5, false);
+  k.loft(k.use('glow', F.warm).set('aFinish', day, 0.5), [{ y: y0, rx: r0 }, { y: y1, rx: r1 }], { seg: 48, rows: 4, bottom: false, top: false });
   k.lamps.push({ kind: 'globe', at: k.place([0, (y0 + y1) / 2, 0]), radius: (r0 + r1) * 0.46, day, color: F.warm.tint, power });
 }
 
@@ -129,10 +127,10 @@ export function book(k: Kit, w: number, d: number, h: number, look: Finish): voi
 export function vessel(k: Kit, look: Finish, r: number, h: number, foot = 0.7): void {
   const wall = Math.min(0.004, r * 0.12);
   const at = (t: number) => r * mix(foot, 1, Math.sin((t * Math.PI) / 2));
-  const outer = [0, 0.15, 0.45, 1].map((t) => ({ y: t * h, rx: at(t) }));
-  k.loft(k.use('solid', look), outer, { seg: 24, rows: 1, top: false });
-  k.loft(k.use('solid', look), outer.map((s) => ({ y: Math.max(wall, s.y), rx: s.rx - wall })), { seg: 24, rows: 1, top: false, inside: true });
-  k.use('solid', look).tube(Array.from({ length: 25 }, (_, i): V3 => [Math.cos((i / 24) * TAU) * (r - wall / 2), h, Math.sin((i / 24) * TAU) * (r - wall / 2)]), wall * 0.55, 5, false);
+  // One skin: up the outside, over the rounded rim and down the inside.
+  const outer = [0, 0.15, 0.45, 0.97].map((t) => ({ y: t * h, rx: at(t) }));
+  const inner = outer.map((s) => ({ y: Math.max(wall, s.y), rx: s.rx - wall })).reverse();
+  k.loft(k.use('solid', look), [...outer, { y: h, rx: at(1) - wall / 2 }, ...inner], { seg: 26, rows: 1 });
 }
 
 /** Bottle with a pump or a stopper. */
@@ -184,40 +182,4 @@ export function rug(k: Kit, sheet: 'rug' | 'net', x0: number, z0: number, x1: nu
   if (along === 'x') b.rect([x0, y, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], { uv });
   else b.rect([x1, y, z1], [0, 0, z0 - z1], [x0 - x1, 0, 0], { uv });
   k.use('fabric', { ...F.cream, tint: [0.36, 0.33, 0.28] }).box(x0, 0.001, z0, x1, y - 0.0005, z1, { skip: FACE.py | FACE.ny });
-}
-
-/** Cloth laid over a line of points, `width` wide along the local z axis; a fringe hangs from the first one. */
-export function draped(k: Kit, look: Finish, path: readonly (readonly [number, number])[], width: number, ripple: number, fringe = 0): void {
-  const lengths = path.map((p, i) => (i ? Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0));
-  const total = lengths.reduce((a, b) => a + b, 0);
-  const along = (t: number): [number, number] => {
-    let left = t * total;
-    for (let i = 1; i < path.length; i++) {
-      if (left <= lengths[i] || i === path.length - 1) {
-        const s = Math.min(1, left / lengths[i]);
-        return [mix(path[i - 1][0], path[i][0], s), mix(path[i - 1][1], path[i][1], s)];
-      }
-      left -= lengths[i];
-    }
-    return [...path[0]] as [number, number];
-  };
-  // Averages a short stretch of the line, so the cloth bends softly over edges.
-  const soft = (t: number): [number, number] => {
-    const e = 0.035 / total;
-    const p = [-2, -1, 0, 1, 2].map((i) => along(Math.min(1, Math.max(0, t + i * e))));
-    return [p.reduce((a, q) => a + q[0], 0) / 5, p.reduce((a, q) => a + q[1], 0) / 5];
-  };
-  const point = (u: number, v: number): V3 => {
-    const [x, y] = soft(u);
-    const fold = Math.sin(v * 23 + u * 2) * 0.5 + Math.sin(v * 41 + 1.7) * 0.3;
-    return [x, y + ripple * (0.6 + fold), (v - 0.5) * width + Math.sin(u * 5) * 0.012];
-  };
-  const columns = Math.max(12, Math.round(total / 0.035));
-  k.use('fabric', look).surface(columns, 22, (u, v) => point(u, 1 - v), { uv: [total / 0.55, width / 0.55] });
-  if (!fringe) return;
-  const rand = random(37);
-  for (let i = 0; i < 46; i++) {
-    const [x, y, z] = point(0, (i + 0.5) / 46);
-    k.use('fabric', look).tube([[x, y, z], [x + (rand() - 0.5) * 0.008, y - fringe * (0.85 + rand() * 0.3), z + (rand() - 0.5) * 0.008]], 0.0019, 4, false);
-  }
 }
