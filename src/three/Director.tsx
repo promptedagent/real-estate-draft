@@ -8,9 +8,10 @@ import { BUILDING_BOX, floorOrbit, insetsFor, presetOrbit } from './camera/frami
 import { rig } from './camera/rig.ts';
 import { planState } from './exterior/FloorPlan.tsx';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
+import { rest, updateWalk } from './interior/controls.ts';
 import { ENTRY, standAt } from './interior/place.ts';
 import { labels } from './labels.ts';
-import { apartment, highlight, reveal, showApartment } from './reveal.ts';
+import { highlight, reveal, showApartment } from './reveal.ts';
 import { stage } from './stage.ts';
 
 /** Turns changes of the application state into camera moves and building animation. */
@@ -85,7 +86,12 @@ function toTour(s: AppState): void {
 }
 
 function react(s: AppState, p: AppState): void {
+  if (s.night !== p.night) stage.invalidate();
   if (s.view !== p.view) {
+    if (p.view === 'tour') {
+      rest();
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
     if (s.view === 'tour') toTour(s);
     else if (s.view === 'floor') toFloor(s);
     else toBuilding(s, p.view);
@@ -144,7 +150,8 @@ export function Director() {
 
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05);
-    let busy = rig.update(dt);
+    let busy = updateWalk(dt);
+    busy = rig.update(dt) || busy;
 
     // Day and night.
     const goal = useApp.getState().night ? 1 : 0;
@@ -187,5 +194,3 @@ export function Director() {
 
   return null;
 }
-
-export { apartment };

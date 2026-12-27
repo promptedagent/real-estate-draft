@@ -35,6 +35,10 @@ export interface AppState {
   contactUnit: string | null;
   /** The detailed apartment is built and on screen when needed. */
   apartmentReady: boolean;
+  /** The mouse is captured for looking around. */
+  mouseLook: boolean;
+  /** The visitor has taken a first step, so the instructions can go. */
+  walked: boolean;
 
   setLang: (lang: Lang) => void;
   toggleNight: () => void;
@@ -82,6 +86,8 @@ export const useApp = create<AppState>((set, get) => ({
   room: null,
   contactUnit: null,
   apartmentReady: false,
+  mouseLook: false,
+  walked: false,
 
   setLang: (lang) => {
     try {

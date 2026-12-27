@@ -103,6 +103,7 @@ export function Atmosphere() {
     const mesh = new Mesh(new SphereGeometry(1, 48, 24), material);
     mesh.frustumCulled = false;
     mesh.renderOrder = -10;
+    mesh.layers.enableAll();
     return mesh;
   }, [quality]);
 
@@ -162,6 +163,12 @@ export function Atmosphere() {
       stage.shadowsDirty = false;
     }
   }, -1);
+
+  // The mirrored views of the apartment use the same lights.
+  useEffect(() => {
+    sun.current?.layers.enableAll();
+    moon.current?.layers.enableAll();
+  }, []);
 
   const target = useMemo(() => new Vector3(0, 10, -4), []);
   const place = (direction: Vector3, distance: number): [number, number, number] => [

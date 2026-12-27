@@ -183,6 +183,8 @@ export function Surroundings({ foliage }: { foliage: Material }) {
     shades.computeBoundingSphere();
     shades.renderOrder = 1;
     root.add(shades);
+    // Also visible through the windows in mirrors and on the polished floor.
+    root.traverse((object) => object.layers.enableAll());
     return root;
   }, [foliage]);
 

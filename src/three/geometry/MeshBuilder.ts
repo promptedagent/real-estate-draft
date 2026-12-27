@@ -9,11 +9,11 @@ export type V2 = readonly [number, number];
 /** Box faces, combined with `|` to leave some out. */
 export const FACE = { px: 1, nx: 2, py: 4, ny: 8, pz: 16, nz: 32 } as const;
 
-/** A flat rectangle that receives its own patch in the lightmap atlas. */
+/** A flat surface that receives its own rectangular patch in the lightmap atlas. */
 export interface Chart {
+  /** First vertex and number of vertices that belong to the surface. */
   vertex: number;
-  sx: number;
-  sy: number;
+  count: number;
   /** Size in metres. */
   w: number;
   h: number;
@@ -77,6 +77,8 @@ export interface BuilderOptions {
   attributes?: Readonly<Record<string, number>>;
   /** Record lightmap charts for every flat rectangle. */
   charts?: boolean;
+  /** Longest edge in metres before a surface is divided, for light stored per vertex. */
+  cell?: number;
 }
 
 interface Extra {
@@ -102,12 +104,14 @@ export class MeshBuilder {
   readonly charts: Chart[] | null;
   readonly frame: Frame;
   uvScale: number;
+  readonly cell: number;
   density = 1;
   private readonly extras = new Map<string, Extra>();
 
   constructor(options: BuilderOptions = {}) {
     this.frame = options.frame ?? new Frame();
     this.uvScale = options.uvScale ?? 1;
+    this.cell = options.cell ?? Infinity;
     this.charts = options.charts ? [] : null;
     for (const [name, size] of Object.entries(options.attributes ?? {})) {
       this.extras.set(name, { size, value: new Array<number>(size).fill(0), data: [] });
@@ -157,11 +161,11 @@ export class MeshBuilder {
 
   /** Flat rectangle from corner `p0` along edges `u` and `v`; it faces `u` x `v`. */
   rect(p0: V3, u: V3, v: V3, options: RectOptions = {}): void {
-    const sx = options.sx ?? 1;
-    const sy = options.sy ?? 1;
     const w = length(u);
     const h = length(v);
     if (w < 1e-6 || h < 1e-6) return;
+    const sx = options.sx ?? Math.max(1, Math.ceil(w / this.cell));
+    const sy = options.sy ?? Math.max(1, Math.ceil(h / this.cell));
     const un = normalize(u);
     const vn = normalize(v);
     const n = normalize(cross(u, v));
@@ -191,34 +195,67 @@ export class MeshBuilder {
         this.triangle(a, a + sx + 2, a + sx + 1);
       }
     }
-    if (this.charts) {
-      const at = (id: number): V3 => [this.position[id * 3], this.position[id * 3 + 1], this.position[id * 3 + 2]];
-      const origin = at(first);
-      const du = sub(at(first + sx), origin);
-      const dv = sub(at(first + sy * (sx + 1)), origin);
-      this.charts.push({
-        vertex: first,
-        sx,
-        sy,
-        w: length(du),
-        h: length(dv),
-        p0: origin,
-        du,
-        dv,
-        n: [this.normal[first * 3], this.normal[first * 3 + 1], this.normal[first * 3 + 2]],
-        density: options.density ?? this.density,
-        x: 0,
-        y: 0,
-        pw: 0,
-        ph: 0,
-      });
-    }
+    this.chart(first, first + sx, first + sy * (sx + 1), options.density);
+  }
+
+  /** Registers everything added since `first` as one patch spanned by three corners. */
+  private chart(first: number, uEnd: number, vEnd: number, density = this.density): void {
+    if (!this.charts) return;
+    const at = (id: number): V3 => [this.position[id * 3], this.position[id * 3 + 1], this.position[id * 3 + 2]];
+    const p0 = at(first);
+    const du = sub(at(uEnd), p0);
+    const dv = sub(at(vEnd), p0);
+    this.charts.push({
+      vertex: first,
+      count: this.vertexCount - first,
+      w: length(du),
+      h: length(dv),
+      p0,
+      du,
+      dv,
+      n: [this.normal[first * 3], this.normal[first * 3 + 1], this.normal[first * 3 + 2]],
+      density,
+      x: 0,
+      y: 0,
+      pw: 0,
+      ph: 0,
+    });
+  }
+
+  /**
+   * Flat polygon with holes in the plane through `origin` along the unit vectors `u` and
+   * `v`; it faces `u` x `v`. The first three vertices are the corners of its bounding box.
+   */
+  polygon(points: readonly V2[], holes: readonly (readonly V2[])[], origin: V3, u: V3, v: V3, density?: number): void {
+    const n = normalize(cross(u, v));
+    const s = this.uvScale;
+    const at = (a: number, b: number): number => {
+      const p: V3 = [origin[0] + u[0] * a + v[0] * b, origin[1] + u[1] * a + v[1] * b, origin[2] + u[2] * a + v[2] * b];
+      return this.vertex(p[0], p[1], p[2], n[0], n[1], n[2], dot(p, u) * s, dot(p, v) * s);
+    };
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const first = at(x0, y0);
+    at(x1, y0);
+    at(x0, y1);
+    const contour = points.map((p) => new Vector2(p[0], p[1]));
+    if (ShapeUtils.area(contour) < 0) contour.reverse();
+    const inner = holes.map((hole) => {
+      const ring = hole.map((p) => new Vector2(p[0], p[1]));
+      if (ShapeUtils.area(ring) > 0) ring.reverse();
+      return ring;
+    });
+    const triangles = ShapeUtils.triangulateShape(contour, inner);
+    const ids = [...contour, ...inner.flat()].map((p) => at(p.x, p.y));
+    for (const [a, b, c] of triangles) this.triangle(ids[a], ids[b], ids[c]);
+    this.chart(first, first + 1, first + 2, density);
   }
 
   /** Axis-aligned box between two corners. */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, options: BoxOptions = {}): void {
     const skip = options.skip ?? 0;
-    const [sx, sy, sz] = options.seg ?? [1, 1, 1];
+    const [sx, sy, sz] = options.seg ?? [undefined, undefined, undefined];
     const dx = x1 - x0;
     const dy = y1 - y0;
     const dz = z1 - z0;
@@ -348,12 +385,15 @@ export class MeshBuilder {
     h: number,
     d: number,
     r: number,
-    options: { corner?: number; mid?: number; puff?: V3; skip?: number } = {},
+    options: { corner?: number; mid?: number; puff?: V3; skip?: number; warp?: (p: V3, n: V3) => V3 } = {},
   ): void {
-    const { corner = 3, mid = 1, puff = [0, 0, 0], skip = 0 } = options;
+    const { corner = 3, puff = [0, 0, 0], skip = 0, warp } = options;
+    const firstVertex = this.vertexCount;
+    const firstIndex = this.index.length;
     const half: V3 = [w / 2, h / 2, d / 2];
     const radius = Math.min(r, half[0], half[1], half[2]);
     const stops = (size: number): number[] => {
+      const mid = options.mid ?? Math.max(1, Math.ceil((size * 2) / this.cell));
       const out: number[] = [];
       for (let i = 0; i <= corner; i++) out.push(-size + radius * (1 - Math.cos((i / corner) * (Math.PI / 2))));
       for (let i = 1; i < mid; i++) out.push(-size + radius + ((2 * size - 2 * radius) * i) / mid);
@@ -402,7 +442,8 @@ export class MeshBuilder {
             lean[va] = ((2 * b * fa * amount) / half[va]) * facing;
             n = normalize([n[0] + lean[0], n[1] + lean[1], n[2] + lean[2]]);
           }
-          this.vertex(cx + pos[0], cy + pos[1], cz + pos[2], n[0], n[1], n[2], (u + half[ua]) * s, (v + half[va]) * s);
+          const at = warp ? warp([pos[0], pos[1], pos[2]], n) : pos;
+          this.vertex(cx + at[0], cy + at[1], cz + at[2], n[0], n[1], n[2], (u + half[ua]) * s, (v + half[va]) * s);
         }
       }
       // Winding depends on whether (u, v, axis * sign) is right-handed.
@@ -422,6 +463,34 @@ export class MeshBuilder {
           }
         }
       }
+    }
+    if (warp) this.smooth(firstVertex, firstIndex);
+  }
+
+  /** Recomputes smooth normals for the triangles added since `firstIndex`. */
+  smooth(firstVertex: number, firstIndex: number): void {
+    const { position: p, normal, index } = this;
+    // Vertices of neighbouring faces that share a place also share their normal.
+    const groups = new Map<string, number[]>();
+    const keys: string[] = [];
+    for (let i = firstVertex; i < this.vertexCount; i++) {
+      const key = `${Math.round(p[i * 3] * 5e3)},${Math.round(p[i * 3 + 1] * 5e3)},${Math.round(p[i * 3 + 2] * 5e3)}`;
+      keys.push(key);
+      if (!groups.has(key)) groups.set(key, [0, 0, 0]);
+    }
+    for (let t = firstIndex; t < index.length; t += 3) {
+      const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+      const at = (i: number): V3 => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+      const n = cross(sub(at(b), at(a)), sub(at(c), at(a)));
+      for (const i of [a, b, c]) {
+        const sum = groups.get(keys[i - firstVertex])!;
+        for (let k = 0; k < 3; k++) sum[k] += n[k];
+      }
+    }
+    for (let i = firstVertex; i < this.vertexCount; i++) {
+      const sum = groups.get(keys[i - firstVertex])!;
+      const n = normalize([sum[0], sum[1], sum[2]]);
+      for (let k = 0; k < 3; k++) normal[i * 3 + k] = n[k];
     }
   }
 

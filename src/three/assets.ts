@@ -1,4 +1,4 @@
-import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import { LinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three';
 import { useApp } from '../state/store.ts';
 
 const loader = new TextureLoader();
@@ -68,4 +68,55 @@ export const exteriorAssets = (): Promise<ExteriorAssets> =>
       track(bytes('baked/exterior.bin')),
     ]);
     return { pavers, stone, asphalt, lawn, foliage, shade };
+  });
+
+export interface InteriorAssets {
+  marble: Texture;
+  stone: Texture;
+  stoneDark: Texture;
+  stoneWhite: Texture;
+  stoneBlack: Texture;
+  tile: Texture;
+  linen: Texture;
+  wood: Texture;
+  cushion: Texture;
+  rug: Texture;
+  /** Baked light: two atlases and two colours per vertex. */
+  day: Texture | null;
+  night: Texture | null;
+  vertices: Uint8Array | null;
+}
+
+const lightmap = (name: string): Promise<Texture | null> =>
+  once(`light:${name}`, async () => {
+    try {
+      const map = await loader.loadAsync(asset(`baked/${name}.webp`));
+      map.colorSpace = NoColorSpace;
+      map.flipY = false;
+      map.generateMipmaps = false;
+      map.minFilter = LinearFilter;
+      return map;
+    } catch {
+      return null;
+    }
+  });
+
+export const interiorAssets = (): Promise<InteriorAssets> =>
+  once('interior', async () => {
+    const [marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, cushion, rug, day, night, vertices] = await Promise.all([
+      texture('marble-floor'),
+      texture('travertine'),
+      texture('stone-dark'),
+      texture('stone-white'),
+      texture('stone-black'),
+      texture('tile-grey'),
+      texture('linen'),
+      texture('wood'),
+      texture('cushion'),
+      texture('rug', { repeat: false }),
+      lightmap('interior-day'),
+      lightmap('interior-night'),
+      bytes('baked/interior.bin'),
+    ]);
+    return { marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, cushion, rug, day, night, vertices };
   });

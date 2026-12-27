@@ -10,7 +10,7 @@ export type BuildingPart = (typeof BUILDING_PARTS)[number];
 
 /** Storey indices beyond the residential levels. */
 export const ROOF_INDEX = 14;
-/** The facade pieces that the detailed apartment replaces while it is visible. */
+/** Windows that the detailed apartment replaces with real glazing while it is visible. */
 export const SHELL_INDEX = 15;
 export const FLOOR_SLOTS = 16;
 
@@ -29,7 +29,7 @@ export interface BuildingGeometry {
 }
 
 export interface BuildingOptions {
-  /** Facade bay and level whose pieces are tagged with SHELL_INDEX. */
+  /** Facade bay and level whose windows are tagged with SHELL_INDEX. */
   shell?: { level: number; bay: number };
   /** Drops clamps and thin rails for buildings seen from far away. */
   simple?: boolean;
@@ -68,6 +68,11 @@ class Kit {
 
   floor(index: number): void {
     for (const part of BUILDING_PARTS) this.parts[part].set('aFloor', index);
+  }
+
+  /** Tags the windows drawn from now on as part of the detailed apartment. */
+  shell(): void {
+    for (const part of ['frame', 'pane'] as const) this.parts[part].set('aFloor', SHELL_INDEX);
   }
 
   /** Glass with a random room behind it. The outer face looks towards +z. */
@@ -321,7 +326,7 @@ function storey(kit: Kit, building: BuildingConfig, m: Massing, l: Level, option
   kit.frame.at(l.x0, 0, 0, 0, () => {
     facadeRun(kit, frontMain, y, height, loggia);
     if (frontEnd.length) {
-      kit.floor(SHELL_INDEX);
+      kit.shell();
       facadeRun(kit, frontEnd, y, height, loggia);
       kit.floor(l.level);
     }
@@ -330,7 +335,7 @@ function storey(kit: Kit, building: BuildingConfig, m: Massing, l: Level, option
   const rear = segments(l.config.rear, true);
   kit.frame.at(l.x1, 0, -m.depth, Math.PI, () => {
     if (isShell) {
-      kit.floor(SHELL_INDEX);
+      kit.shell();
       facadeRun(kit, rear.slice(0, 1), y, height, loggia);
       kit.floor(l.level);
       facadeRun(kit, rear.slice(1), y, height, loggia);
@@ -359,7 +364,7 @@ function storey(kit: Kit, building: BuildingConfig, m: Massing, l: Level, option
   };
 
   kit.frame.at(l.x0, 0, -m.depth, -Math.PI / 2, () => sideRun(WALL, true));
-  if (isShell) kit.floor(SHELL_INDEX);
+  if (isShell) kit.shell();
   kit.frame.at(l.x1, 0, 0, Math.PI / 2, () => sideRun(hasCorner ? loggia : WALL, false));
 
   if (hasCorner) {

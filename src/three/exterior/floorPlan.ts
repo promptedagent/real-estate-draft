@@ -48,7 +48,7 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
   const units = unitAreas(building, m, l.config).map(({ id, rects }, slot): PlanUnit => {
     const unit = l.config.units.find((u) => u.id === id)!;
     for (const b of [walls, floors, model]) b.set('aUnit', slot);
-    for (const [x0, z0, x1, z1] of rects) floors.rect([x0 + 0.02, y + 0.004, z1], [x1 - x0 - 0.04, 0, 0], [0, 0, z0 - z1], { sx: 2, sy: 2 });
+    if (id !== detailed) for (const [x0, z0, x1, z1] of rects) floors.rect([x0 + 0.02, y + 0.004, z1], [x1 - x0 - 0.04, 0, 0], [0, 0, z0 - z1], { sx: 2, sy: 2 });
     const big = [...rects].sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
     const anchor = [(big[0] + big[2]) / 2, (big[1] + big[3]) / 2] as const;
     if (id === detailed) return { id, slot, rects, anchor };

@@ -7,7 +7,7 @@ import { ORIGIN } from './plan.ts';
 /** World position of the apartment's own origin. */
 export const APARTMENT = {
   x: massing.edges[ORIGIN.bay],
-  y: levelOf(tour.level).y,
+  y: levelOf(tour.level).y + 0.015,
   z: ORIGIN.z,
 } as const;
 
