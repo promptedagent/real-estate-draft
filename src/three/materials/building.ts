@@ -88,11 +88,11 @@ export const floorMaterial = (floors: FloorState) => (material: MeshStandardMate
     light: `${extra.light ?? ''}${FLOOR_DIM}`,
   });
 
-/** Leaves of balcony plants: the instances are scaled, the height of their storey is not. */
+/** Leaves of balcony plants: the instances are scaled, the height of their storey is not. The section of an opened storey leaves them whole. */
 export const createPotMaterial = (map: Texture, floors: FloorState): MeshStandardMaterial =>
   floorMaterial(floors)(leafMaterial(map), 'pot', {
     ...LEAVES,
-    vertexBody: 'transformed.y += uLift[storey] * (1.0 / length(instanceMatrix[1].xyz) - 1.0);\n',
+    vertexBody: 'transformed.y += uLift[storey] * (1.0 / length(instanceMatrix[1].xyz) - 1.0);\nvCut = 1e5;\n',
   });
 
 /** Depth material that follows the same storey animation, so shadows stay in step. */

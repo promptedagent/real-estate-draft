@@ -69,7 +69,7 @@ export function FloorPicker({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function StatusLegend() {
+export function StatusLegend({ note }: { note?: string }) {
   const { t } = useTexts();
   return (
     <ul className="legend">
@@ -79,6 +79,7 @@ export function StatusLegend() {
           {t.status[status]}
         </li>
       ))}
+      {note && <li className="note">{note}</li>}
     </ul>
   );
 }

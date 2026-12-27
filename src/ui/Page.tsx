@@ -4,7 +4,7 @@ import { useTexts } from '../i18n/index.ts';
 import { useApp } from '../state/store.ts';
 import { isCompact, useCompact } from './hooks.ts';
 import { FloorPicker, StatusLegend } from './FloorPicker.tsx';
-import { PlanDrawing, planPoint, roomCentre } from './PlanDrawing.tsx';
+import { NAMES, PlanDrawing, planPoint } from './PlanDrawing.tsx';
 import { ViewingForm, WhatsApp } from './ViewingForm.tsx';
 import { Mark } from './Wordmark.tsx';
 
@@ -145,6 +145,10 @@ function Apartment() {
   const compact = useCompact();
   const { enterTour } = useApp.getState();
   const position = compact ? 'upright' : 'turned';
+  const at = (id: string) => {
+    const [left, top] = planPoint(...NAMES[position][id], position);
+    return { left: `${left * 100}%`, top: `${top * 100}%` };
+  };
   return (
     <section className="solid apartment" id="apartment">
       <header>
@@ -156,19 +160,20 @@ function Apartment() {
       </header>
       <div className="planner" data-position={position}>
         <PlanDrawing position={position} />
-        {tour.rooms.map((room) => {
-          const [left, top] = planPoint(...roomCentre(room.id), position);
-          const style = { left: `${left * 100}%`, top: `${top * 100}%` };
-          return webgl ? (
-            <button key={room.id} type="button" className="planner__room" style={style} aria-label={t.apartment.startIn(say(room.label))} onClick={() => enterTour(room.id)}>
+        <span className="planner__side" style={at('side')}>
+          {t.apartment.sideBalcony}
+        </span>
+        {tour.rooms.map((room) =>
+          webgl ? (
+            <button key={room.id} type="button" className="planner__room" style={at(room.id)} aria-label={t.apartment.startIn(say(room.label))} onClick={() => enterTour(room.id)}>
               {say(room.label)}
             </button>
           ) : (
-            <span key={room.id} className="planner__room" style={style}>
+            <span key={room.id} className="planner__room" style={at(room.id)}>
               {say(room.label)}
             </span>
-          );
-        })}
+          ),
+        )}
       </div>
       <Pictures />
       <div className="apartment__facts">

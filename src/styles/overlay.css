@@ -258,6 +258,22 @@
   font-size: var(--text-sm);
 }
 
+.rail .legend {
+  gap: 0 var(--space-xs);
+  padding-bottom: var(--space-sm);
+  color: var(--color-ink-2);
+  line-height: 1.45;
+}
+
+.rail .legend li {
+  gap: 0.3rem;
+}
+
+.rail .legend .window {
+  width: 0.6rem;
+  height: 0.8rem;
+}
+
 /* Goes straight to the home that can be walked through */
 .rail__tour {
   width: 100%;
@@ -325,7 +341,7 @@
 
 .picker--compact .picker__ground {
   margin: 0;
-  padding: var(--space-xs) 0 var(--space-sm) 1.6rem;
+  padding: var(--space-xs) 0 var(--space-xs) 1.6rem;
   border: 0;
 }
 
@@ -352,10 +368,25 @@
   padding: var(--space-2xs);
 }
 
-.views {
+/* A row that may be longer than the screen is wide; it fades out on the side where more waits */
+.strip {
+  --before: 0rem;
+  --after: 0rem;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.strip:is([data-before], [data-after]) {
+  mask-image: linear-gradient(to right, transparent, var(--color-ink) var(--before), var(--color-ink) calc(100% - var(--after)), transparent);
+}
+
+.strip[data-before] {
+  --before: 2.5rem;
+}
+
+.strip[data-after] {
+  --after: 2.5rem;
 }
 
 .views__list {
@@ -465,29 +496,37 @@
   background: var(--color-ink-2);
 }
 
-/* On the whole building the label stands clear of the home and points at its lit window */
-[data-view='explore'] .pin--tour {
-  margin-top: -3.5rem;
-}
-
-[data-view='explore'] .pin--tour::before {
+/* The label stands clear of the home; a line leads from its edge to a lit window. The scene sets angle and length. */
+.pin--tour::before,
+.pin--tour::after {
   content: '';
   position: absolute;
-  top: 100%;
+  top: 50%;
   left: 50%;
-  width: 1px;
-  height: 2.25rem;
-  background: var(--color-ink);
 }
 
-[data-view='explore'] .pin--tour::after {
-  content: '';
-  position: absolute;
-  top: calc(100% + 1.9rem);
-  left: calc(50% - 0.25rem);
+.pin--tour::before {
+  width: var(--reach, 0);
+  height: 1px;
+  background: var(--color-ink);
+  transform: rotate(var(--turn, 0rad)) translateX(var(--from, 0));
+  transform-origin: 0 50%;
+}
+
+.pin--tour::after {
   width: 0.5rem;
   height: 0.7rem;
   border: 1px solid var(--color-ink);
+  background: var(--color-lit);
+  transform: translate(-50%, -50%) rotate(var(--turn, 0rad)) translateX(calc(var(--from, 0px) + var(--reach, 0px))) rotate(calc(-1 * var(--turn, 0rad)));
+}
+
+/* Over the asphalt behind the building line and edge are light */
+[data-view='floor'] .pin--tour {
+  border-color: var(--color-lit);
+}
+
+[data-view='floor'] .pin--tour::before {
   background: var(--color-lit);
 }
 
@@ -717,6 +756,12 @@
   display: grid;
   gap: var(--space-sm);
   width: 100%;
+}
+
+.unit__price {
+  width: 100%;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 
 /* Tour */
@@ -1097,6 +1142,7 @@ kbd {
 
   .rail__head,
   .rail__tour,
+  .rail .legend,
   .rail .storey__face,
   .rail .storey__free,
   .rail .picker__ground {
@@ -1129,6 +1175,10 @@ kbd {
 
   .views {
     flex: 1;
+  }
+
+  .views :is(.tool, .views__chosen span) {
+    padding-inline: 0.7rem;
   }
 
   .pin:not(.pin--tour) {
@@ -1175,8 +1225,6 @@ kbd {
   .rooms {
     right: var(--edge);
     padding: var(--space-2xs);
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .rooms ul {

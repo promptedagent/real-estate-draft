@@ -6,21 +6,21 @@ import { rig } from '../three/camera/rig.ts';
 import { anchorOf, unitAreas } from '../three/exterior/massing.ts';
 import { followers, goToRoom, stick } from '../three/interior/controls.ts';
 import { APARTMENT } from '../three/interior/place.ts';
-import { labels, type Pin } from '../three/labels.ts';
+import { labels, type Pin, type Spot } from '../three/labels.ts';
 import { stage } from '../three/stage.ts';
 import { freeOn, isTourLevel, massing } from './facts.ts';
-import { FloorPicker, StoreyFace } from './FloorPicker.tsx';
-import { useCompact, useTouch } from './hooks.ts';
+import { FloorPicker, StatusLegend, StoreyFace } from './FloorPicker.tsx';
+import { useCompact, useStrip, useTouch } from './hooks.ts';
 import { IconMinus, IconPlus, IconReset } from './icons.tsx';
 import { PlanDrawing } from './PlanDrawing.tsx';
 
 // Everything that lies on top of the model. Loaded together with the 3D code.
 
 /** Keeps an element on a point of the scene for as long as it is mounted. */
-function usePin(key: string, point: Pin['point'], visible?: Pin['visible']) {
+function usePin(key: string, pin: Omit<Pin, 'element'>) {
   const element = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    labels.set(key, { element: element.current!, point, visible });
+    labels.set(key, { element: element.current!, ...pin });
     stage.invalidate();
     return () => void labels.delete(key);
     // Points never move while a label is mounted; a new key makes a new label.
@@ -30,11 +30,12 @@ function usePin(key: string, point: Pin['point'], visible?: Pin['visible']) {
 }
 
 const TOUR_POINT = { x: APARTMENT.x + 5.9, y: APARTMENT.y + 1.7, z: APARTMENT.z + 2.7 };
-const seesTourCorner = (eye: Pin['point']): boolean => eye.x > TOUR_POINT.x || eye.z > TOUR_POINT.z;
+/** On the whole building the label stands clear of the home and points at its lit window. */
+const TOUR_PIN = { point: TOUR_POINT, target: TOUR_POINT, rise: 56, visible: (eye: Spot) => eye.x > TOUR_POINT.x || eye.z > TOUR_POINT.z };
 
 function TourPin() {
   const { t } = useTexts();
-  const pin = usePin('tour', TOUR_POINT, seesTourCorner);
+  const pin = usePin('tour', TOUR_PIN);
   return (
     <button ref={pin} type="button" className="pin pin--tour" onClick={() => useApp.getState().selectUnit(tour.unit)}>
       {t.explorer.tourPin(tour.unit)}
@@ -42,31 +43,37 @@ function TourPin() {
   );
 }
 
-function UnitPin({ id, x, y, z }: { id: string; x: number; y: number; z: number }) {
+function UnitPin({ id, compact, ...place }: { id: string; compact: boolean; point: Spot; target?: Spot }) {
   const { t } = useTexts();
   const unit = unitById(id)!;
   const active = useApp((s) => s.unit === id || s.hoverUnit === id);
   const { selectUnit, set } = useApp.getState();
-  const pin = usePin(id, { x, y, z });
+  const pin = usePin(id, place);
   const withTour = id === tour.unit;
   return (
     <button ref={pin} type="button" className={withTour ? 'pin pin--tour' : 'pin'} data-active={active || undefined} aria-label={`${t.floor.unit(id)}, ${t.status[unit.status]}`} onClick={() => selectUnit(id)} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: id })} onPointerLeave={() => set({ hoverUnit: null })}>
-      {!withTour && <i className="window" data-status={unit.status} />}
+      {!withTour && !compact && <i className="window" data-status={unit.status} />}
       {withTour ? id : id.replace(/^.*-/, '')}
       {withTour && <span>{t.floors.tour}</span>}
     </button>
   );
 }
 
+/** Metres between the rear facade and the label of the home with the tour. */
+const BEHIND = 6.5;
+
 function UnitPins({ level, compact }: { level: number; compact: boolean }) {
   const chosen = useApp((s) => s.unit);
   const floor = floorByLevel(level)!;
   const l = massing.levels.find((m) => m.level === level)!;
   // Above the card of a home a phone has no room for the labels of all the others.
-  const shown = unitAreas(mainBuilding, massing, floor).filter(({ id }) => !compact || !chosen || id === chosen);
+  const shown = unitAreas(mainBuilding, massing, floor).filter(({ id }) => (id === chosen ? id !== tour.unit : !compact || !chosen));
   return shown.map(({ id, rects }) => {
     const [x, z] = anchorOf(rects);
-    return <UnitPin key={id} id={id} x={x} y={l.y + 1.3} z={z} />;
+    if (id !== tour.unit) return <UnitPin key={id} id={id} compact={compact} point={{ x, y: l.y + 1.3, z }} />;
+    // The furnished home stays uncovered: its label stands behind the building.
+    const rear = Math.min(...rects.map((r) => r[1]));
+    return <UnitPin key={id} id={id} compact={compact} point={{ x, y: l.y, z: rear - BEHIND }} target={{ x, y: l.y + 1.2, z: rear + 0.6 }} />;
   });
 }
 
@@ -75,15 +82,29 @@ function FloorTip({ touch }: { touch: boolean }) {
   const { t } = useTexts();
   const level = useApp((s) => (s.view === 'home' || s.view === 'explore' ? s.hoverLevel : null));
   const tip = useRef<HTMLDivElement>(null);
+  const pointer = useRef({ x: 0, y: 0, onStage: false });
+  const place = () => {
+    const el = tip.current;
+    if (!el || touch) return;
+    const { x, y, onStage } = pointer.current;
+    const [w, h] = [el.offsetWidth, el.offsetHeight];
+    const marker = document.querySelector<HTMLElement>('.pin--tour');
+    const m = marker?.style.visibility === 'visible' ? marker.getBoundingClientRect() : null;
+    // Below the pointer, else above it: inside the window and clear of the label of the tour.
+    const free = [[x + 20, y + 18], [x - 20 - w, y + 18], [x + 20, y - 18 - h], [x - 20 - w, y - 18 - h]].filter(
+      ([left, top]) => left > 0 && top > 0 && left + w < window.innerWidth && top + h < window.innerHeight,
+    );
+    const [left, top] = free.find(([a, b]) => !m || a > m.right + 8 || a + w < m.left - 8 || b > m.bottom + 8 || b + h < m.top - 8) ?? free[0] ?? [x + 20, y + 18];
+    el.style.transform = `translate(${left}px, ${top}px)`;
+    // Rows of the floor list say the same already.
+    el.style.visibility = onStage ? 'visible' : 'hidden';
+  };
+  useLayoutEffect(place, [level, touch]);
   useEffect(() => {
     if (touch) return;
     const follow = (event: PointerEvent) => {
-      const el = tip.current;
-      if (!el) return;
-      const left = event.clientX + 250 > window.innerWidth ? event.clientX - 232 : event.clientX + 20;
-      el.style.transform = `translate(${left}px, ${event.clientY + 18}px)`;
-      // Rows of the floor list say the same already.
-      el.style.visibility = event.target instanceof Element && event.target.closest('[data-stage]') ? 'visible' : 'hidden';
+      pointer.current = { x: event.clientX, y: event.clientY, onStage: event.target instanceof Element && event.target.closest('[data-stage]') !== null };
+      place();
     };
     document.addEventListener('pointermove', follow);
     // A tap on the touch screen of a laptop comes without a move.
@@ -122,6 +143,7 @@ function FloorTip({ touch }: { touch: boolean }) {
 function Views() {
   const { t, say, lang } = useTexts();
   const chosen = useApp((s) => (s.astray ? null : s.preset));
+  const { ref: strip, onScroll, show } = useStrip<HTMLDivElement>();
   const list = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const cameras = project.cameras.filter((c) => !c.hidden);
@@ -138,11 +160,11 @@ function Views() {
     return () => observer.disconnect();
   }, [chosen, lang]);
   return (
-    <div className="views" role="group" aria-label={t.explorer.views}>
+    <div className="views strip" role="group" aria-label={t.explorer.views} ref={strip} onScroll={onScroll}>
       <div className="views__list" ref={list}>
         {cameras.map((c) => (
           <button key={c.id} type="button" className="tool" aria-pressed={chosen === c.id} onClick={(event) => {
-            event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+            show(event.currentTarget);
             useApp.getState().flyTo(c.id);
           }}>
             {say(c.label)}
@@ -172,6 +194,7 @@ function Explorer({ touch, compact }: { touch: boolean; compact: boolean }) {
           <span>{t.status.available}</span>
         </p>
         <FloorPicker compact />
+        <StatusLegend note={t.floor.sample} />
         <button type="button" className="rail__tour" onClick={() => selectUnit(tour.unit)}>
           {t.explorer.tourPin(tour.unit)}
         </button>
@@ -293,6 +316,23 @@ function Help({ touch, onClose }: { touch: boolean; onClose: () => void }) {
   );
 }
 
+function RoomList({ room }: { room: string }) {
+  const { t, say } = useTexts();
+  const { ref, onScroll, show } = useStrip<HTMLUListElement>();
+  useEffect(() => show(ref.current?.querySelector<HTMLElement>('[aria-current]')), [room, ref, show]);
+  return (
+    <ul className="strip" aria-label={t.tour.rooms} ref={ref} onScroll={onScroll}>
+      {tour.rooms.map((r) => (
+        <li key={r.id}>
+          <button type="button" aria-current={r.id === room || undefined} onClick={() => goToRoom(r.id)}>
+            {say(r.label)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TourHud({ touch, compact }: { touch: boolean; compact: boolean }) {
   const { t, say } = useTexts();
   const moving = useApp((s) => s.moving);
@@ -329,15 +369,7 @@ function TourHud({ touch, compact }: { touch: boolean; compact: boolean }) {
       {help && <Help touch={touch} onClose={() => setHelp(false)} />}
       <div className="rooms">
         {!compact && <MiniMap room={room} />}
-        <ul aria-label={t.tour.rooms}>
-          {tour.rooms.map((r) => (
-            <li key={r.id}>
-              <button type="button" aria-current={r.id === room || undefined} onClick={() => goToRoom(r.id)}>
-                {say(r.label)}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <RoomList room={room} />
       </div>
       {touch && <Stick />}
       {!help && (
@@ -358,12 +390,14 @@ export default function Hud() {
   const moving = useApp((s) => s.moving);
   const introDone = useApp((s) => s.introDone);
   const touch = useTouch();
+  // The card of a tapped storey stays open, and nothing covers the storey it speaks of.
+  const tapped = useApp((s) => touch && s.hoverLevel !== null && s.hoverLevel !== tour.level);
   const compact = useCompact();
   if (!introDone) return null;
   return (
     <>
       <div className="pins">
-        {view === 'explore' && !moving && <TourPin />}
+        {view === 'explore' && !moving && !tapped && <TourPin />}
         {view === 'floor' && level !== null && !moving && <UnitPins key={level} level={level} compact={compact} />}
       </div>
       {view !== 'tour' && view !== 'floor' && <FloorTip touch={touch} />}

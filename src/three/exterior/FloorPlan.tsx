@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial, type Material } from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three';
 import { mainBuilding, tour, unitById } from '../../config/index.ts';
 import { useApp } from '../../state/store.ts';
 import { approach } from '../camera/orbit.ts';
@@ -14,23 +14,40 @@ import { buildFloorPlan, type FloorPlan as Plan } from './floorPlan.ts';
 const SLOTS = 16;
 const colours = Array.from({ length: SLOTS }, () => new Color('#cfc8bb'));
 const glow = new Float32Array(SLOTS);
+/** One lamp per home, at night the only light in it. The last slot stands for stairs and corridor. */
+const lamps = Array.from({ length: SLOTS }, () => new Vector3());
 
 function createMaterials() {
   const make = floorMaterial(stage.floors);
-  const uniforms = { uUnitColour: { value: colours }, uUnitGlow: { value: glow } };
   const unit = {
-    uniforms,
+    uniforms: { uUnitColour: { value: colours }, uUnitGlow: { value: glow }, uUnitLamp: { value: lamps } },
     vertexHead: 'attribute float aUnit;\nvarying float vUnit;\n',
     vertexBody: 'vUnit = aUnit;\n',
-    fragmentHead: `varying float vUnit;\nuniform vec3 uUnitColour[${SLOTS}];\nuniform float uUnitGlow[${SLOTS}];\n`,
+    fragmentHead: /* glsl */ `
+      varying float vUnit;
+      uniform vec3 uUnitColour[${SLOTS}];
+      uniform float uUnitGlow[${SLOTS}];
+      uniform vec3 uUnitLamp[${SLOTS}];
+      vec3 lampLight(vec3 n, vec3 p) {
+        int home = int(vUnit + 0.5);
+        vec3 way = uUnitLamp[home] - p;
+        float near = home == ${SLOTS - 1} ? 0.0 : 1.0 / (1.0 + 0.2 * dot(way, way));
+        return vec3(1.0, 0.68, 0.37) * uNight * (0.17 + 2.7 * near * max(dot(n, normalize(way)), 0.0));
+      }
+    `,
+    // The moon has little to say in a lit room.
+    emissive: /* glsl */ `
+      totalEmissiveRadiance += diffuseColor.rgb * lampLight(inverseTransformDirection(normal, viewMatrix), vWorldP);
+      diffuseColor.rgb *= 1.0 - 0.65 * uNight;
+    `,
   };
   return {
     walls: make(new MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.95, side: DoubleSide }), 'plan-wall', {
+      ...unit,
       // The cut is real here: walls end at its height and carry it as their top, so its edges are smooth.
-      vertexHead: 'varying float vTop;\n',
-      vertexBody: 'transformed.y = min(transformed.y, vCut - 0.002);\nvTop = normal.y;\n',
-      fragmentHead: 'varying float vTop;\n',
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uNight * 0.3;',
+      vertexHead: `${unit.vertexHead}varying float vTop;\n`,
+      vertexBody: `${unit.vertexBody}transformed.y = min(transformed.y, vCut - 0.002);\nvTop = normal.y;\n`,
+      fragmentHead: `${unit.fragmentHead}varying float vTop;\n`,
       light: SECTION.replace('gl_FrontFacing', 'gl_FrontFacing && vTop < 0.5'),
     }),
     floors: make(new MeshStandardMaterial({ roughness: 0.9 }), 'plan-floor', {
@@ -40,15 +57,9 @@ function createMaterials() {
         float chosen = uUnitGlow[plot];
         diffuseColor.rgb = uUnitColour[plot] * (1.0 + 0.42 * max(chosen, 0.0) - 0.25 * max(-chosen, 0.0));
       `,
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (uNight * 0.3 + 0.10 * max(chosen, 0.0));',
+      emissive: `totalEmissiveRadiance += diffuseColor.rgb * 0.10 * max(chosen, 0.0);${unit.emissive}`,
     }),
-    model: make(new MeshStandardMaterial({ color: '#f1eee7', roughness: 0.85 }), 'plan-model', {
-      emissive: /* glsl */ `
-        // At night the furniture is lit from above, so that it still stands out from the floor.
-        float upward = max(inverseTransformDirection(normal, viewMatrix).y, 0.0);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uNight * (0.14 + 0.3 * upward);
-      `,
-    }),
+    model: make(new MeshStandardMaterial({ color: '#f1eee7', roughness: 0.85 }), 'plan-model', unit),
     depth: floorDepthMaterial(stage.floors, DoubleSide),
   };
 }
@@ -72,7 +83,10 @@ export function FloorPlan() {
     const plan = buildFloorPlan(mainBuilding, massing, levelOf(current), detailed);
     planState.level = current;
     planState.plan = plan;
-    plan.units.forEach((u) => colours[u.slot].set(STATUS_COLOUR[unitById(u.id)!.status]));
+    plan.units.forEach((u) => {
+      colours[u.slot].set(STATUS_COLOUR[unitById(u.id)!.status]);
+      lamps[u.slot].set(u.anchor[0], levelOf(current).y + 2, u.anchor[1]);
+    });
     colours[15].set('#cfc8bb');
     for (const key of ['walls', 'floors', 'model'] as const) {
       const mesh = new Mesh(plan[key].toGeometry(), materials[key] as Material);

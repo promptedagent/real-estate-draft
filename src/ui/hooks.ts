@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 export function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -16,6 +16,31 @@ const COMPACT = '(max-width: 859px)';
 export const isCompact = (): boolean => window.matchMedia(COMPACT).matches;
 export const useCompact = (): boolean => useMedia(COMPACT);
 export const useTouch = (): boolean => useMedia('(pointer: coarse)');
+
+/** A row that can be longer than the screen is wide. It fades out on the side where more waits. */
+export function useStrip<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const onScroll = useCallback(() => {
+    const strip = ref.current;
+    if (!strip) return;
+    strip.toggleAttribute('data-before', strip.scrollLeft > 4);
+    strip.toggleAttribute('data-after', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 4);
+  }, []);
+  useLayoutEffect(() => {
+    onScroll();
+    const observer = new ResizeObserver(onScroll);
+    for (const el of [ref.current!, ...ref.current!.children]) observer.observe(el);
+    return () => observer.disconnect();
+  }, [onScroll]);
+  /** Brings one item to the middle of the row, as far as the row allows. */
+  const show = useCallback((item: HTMLElement | null | undefined) => {
+    const strip = ref.current;
+    if (!strip || !item) return;
+    const [a, b] = [strip.getBoundingClientRect(), item.getBoundingClientRect()];
+    strip.scrollBy({ left: (b.left + b.right - a.left - a.right) / 2, behavior: 'smooth' });
+  }, []);
+  return { ref, onScroll, show };
+}
 
 const root = () => document.documentElement;
 

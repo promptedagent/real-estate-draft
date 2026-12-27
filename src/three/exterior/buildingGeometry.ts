@@ -411,10 +411,15 @@ function storey(kit: Kit, building: BuildingConfig, m: Massing, l: Level, option
   }
 }
 
-/** Footprints [x0, z0, x1, z1] of the outer walls that run from floor to ceiling, for the section of an opened storey. */
-export function facadeWalls(building: BuildingConfig, m: Massing, l: Level): (readonly [number, number, number, number])[] {
+type Footprint = readonly [x0: number, z0: number, x1: number, z1: number];
+const footprints = new WeakMap<Level, Footprint[]>();
+
+/** Footprints of the outer walls that run from floor to ceiling, for the section of an opened storey. */
+export function facadeWalls(building: BuildingConfig, m: Massing, l: Level): readonly Footprint[] {
+  const known = footprints.get(l);
+  if (known) return known;
   const kit = new Kit(1);
-  const list: (readonly [number, number, number, number])[] = [];
+  const list: Footprint[] = [];
   const height = l.top - SLAB_BELOW - l.y - 0.01;
   // The storey is built as usual, only its tall boxes are noted instead of drawn.
   kit.parts.wall.box = (x0, y0, z0, x1, y1, z1) => {
@@ -425,6 +430,7 @@ export function facadeWalls(building: BuildingConfig, m: Massing, l: Level): (re
     list.push([Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)]);
   };
   storey(kit, building, m, l, { simple: true });
+  footprints.set(l, list);
   return list;
 }
 
@@ -441,7 +447,8 @@ export function buildBuilding(building: BuildingConfig, options: BuildingOptions
   const { roof, edges } = massing;
   if (building.pergola) {
     const l = massing.levels.find((item) => item.level === building.pergola!.level)!;
-    kit.floor(l.level);
+    // Leaves with the storey above, so that no stumps of its posts stay on the opened terrace.
+    kit.floor(massing.levels.find((item) => item.level === l.level + 1)?.level ?? ROOF_INDEX);
     pergola(kit, edges[building.pergola.bays[0]] + 0.1, edges[building.pergola.bays[1] + 1] - 0.4, l.y, -5.4, massing.balcony - 0.35);
   }
 

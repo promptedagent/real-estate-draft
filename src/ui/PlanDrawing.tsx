@@ -13,9 +13,10 @@ export function planPoint(x: number, z: number, position: PlanPosition): [number
   return position === 'upright' ? [(x - BOUNDS.x0) / WIDTH, (z - BOUNDS.z0) / LENGTH] : [(BOUNDS.z1 - z) / LENGTH, (x - BOUNDS.x0) / WIDTH];
 }
 
-export const roomCentre = (id: string): [number, number] => {
-  const [x0, z0, x1, z1] = ROOMS.find((r) => r.id === id)!.rect;
-  return [(x0 + x1) / 2, (z0 + z1) / 2];
+/** Free floor of every room, where its name covers no furniture. The turned drawing has room for wide names between bed and wall. */
+export const NAMES: Readonly<Record<PlanPosition, Readonly<Record<string, readonly [number, number]>>>> = {
+  upright: { living: [1.65, -2.4], kitchen: [4.1, -4.55], hall: [1.3, -6.6], bath: [1.08, -12.3], bed1: [4.2, -8.76], bed2: [3.95, -10.75], loggia: [3.4, 1.35], side: [6.4, -4.6] },
+  turned: { living: [1.65, -2.4], kitchen: [4.1, -4.55], hall: [1.3, -7], bath: [1.35, -12.42], bed1: [5.28, -7.9], bed2: [4.64, -12.3], loggia: [3.4, 1.35], side: [6.4, -6.8] },
 };
 
 const box = ([x0, z0, x1, z1]: Rect) => ({ x: x0, y: z0, width: x1 - x0, height: z1 - z0 });

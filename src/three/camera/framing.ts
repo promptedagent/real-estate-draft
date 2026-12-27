@@ -36,7 +36,7 @@ export function insetsFor(view: 'home' | 'explore' | 'floor' | 'tour', size: Siz
     return { left: right ? 0 : column, right: right ? column : 0, top: 84, bottom: 0 };
   }
   if (view === 'floor') return { left: 0, right: 420, top: 84, bottom: 24 };
-  return { left: 212, right: 24, top: 84, bottom: 84 };
+  return { left: 220, right: 24, top: 84, bottom: 84 };
 }
 
 export const presetById = (id: string): CameraPreset => project.cameras.find((c) => c.id === id) ?? project.cameras[0];

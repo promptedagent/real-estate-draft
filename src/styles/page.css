@@ -299,10 +299,12 @@ html:not([data-view='home']) .page {
   stroke-width: 0.03;
 }
 
+/* Furniture stays an outline, so that only the names of the rooms look like something to press */
 .plan__thing {
-  fill: var(--color-paper);
+  fill: none;
   stroke: var(--color-line);
-  stroke-width: 0.025;
+  stroke-width: 0.018;
+  opacity: 0.55;
 }
 
 .plan__wall {
@@ -336,6 +338,18 @@ html:not([data-view='home']) .page {
 span.planner__room {
   display: inline-flex;
   align-items: center;
+}
+
+.planner__side {
+  position: absolute;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+
+.planner[data-position='upright'] .planner__side {
+  writing-mode: vertical-rl;
 }
 
 @media (hover: hover) {

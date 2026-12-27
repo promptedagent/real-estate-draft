@@ -64,21 +64,25 @@ test('a covered window needs more distance', () => {
 
 test('the plan of an opened storey respects windows and loggias', () => {
   for (const l of massing.levels) {
-    // Windows in the end walls stay open.
-    const [opening] = mainBuilding.sideOpenings;
-    const middle = -(opening.from + opening.to) / 2;
-    const corner = l.config.front.at(-1) === 'corner';
-    for (const [x0, z0, x1, z1] of facadeWalls(mainBuilding, massing, l)) {
-      if (!corner) assert.ok(!(x1 > l.x1 - 0.1 && x1 - x0 < 0.3 && z0 < middle && z1 > middle), `floor ${l.level}: end window is walled up`);
+    // Windows in both end walls stay open.
+    const walls = facadeWalls(mainBuilding, massing, l);
+    for (const isEnd of [([x0]: (typeof walls)[number]) => x0 < l.x0 + 0.1, ([, , x1]: (typeof walls)[number]) => x1 > l.x1 - 0.1]) {
+      const end = walls.filter((wall) => isEnd(wall) && wall[2] - wall[0] < 0.3);
+      assert.ok(end.length > 0, `floor ${l.level}: no end wall`);
+      for (const { from, to } of mainBuilding.sideOpenings) {
+        const middle = -(from + to) / 2;
+        assert.ok(!end.some(([, z0, , z1]) => z0 < middle && z1 > middle), `floor ${l.level}: end window is walled up`);
+      }
     }
-    // Furniture ends at the glazing behind a loggia.
-    const at = l.config.front.indexOf('loggia');
-    if (at < 0) continue;
-    const bay = l.config.bays[0] + at;
+    // Furniture ends at the glazing behind every loggia.
     const { position } = buildFloorPlan(mainBuilding, massing, l, null).model.toGeometry().attributes;
-    for (let i = 0; i < position.count; i++) {
-      const inBay = position.getX(i) > massing.edges[bay] + 0.25 && position.getX(i) < massing.edges[bay + 1] - 0.25;
-      assert.ok(!inBay || position.getZ(i) < -mainBuilding.loggiaDepth, `floor ${l.level}: furniture on the loggia`);
-    }
+    l.config.front.forEach((spec, at) => {
+      if ((typeof spec === 'string' ? spec : spec.kind) !== 'loggia') return;
+      const bay = l.config.bays[0] + at;
+      for (let i = 0; i < position.count; i++) {
+        const inBay = position.getX(i) > massing.edges[bay] + 0.06 && position.getX(i) < massing.edges[bay + 1] - 0.06;
+        assert.ok(!inBay || position.getZ(i) < -mainBuilding.loggiaDepth, `floor ${l.level}: furniture on the loggia`);
+      }
+    });
   }
 });

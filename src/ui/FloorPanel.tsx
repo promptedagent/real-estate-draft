@@ -69,9 +69,7 @@ function UnitCard({ unit, level }: { unit: UnitConfig; level: number }) {
         ))}
       </ul>
       {withTour && tour.listing && (
-        <p className="unit__price">
-          {t.apartment.listing}: <strong>{money(tour.listing.price)}</strong>, {t.apartment.homeValue(say(tour.listing.block), tour.listing.floor)}
-        </p>
+        <p className="unit__price note">{t.apartment.compare(t.apartment.homeValue(say(tour.listing.block), tour.listing.floor), money(tour.listing.price))}</p>
       )}
     </div>
   );
