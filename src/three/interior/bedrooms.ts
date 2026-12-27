@@ -103,7 +103,7 @@ function tableLamp(k: Kit, y: number, z: number): void {
     k.loft(k.use('solid', F.terracotta), [{ y: 0, rx: 0.045 }, { y: 0.02, rx: 0.07 }, { y: 0.09, rx: 0.085 }, { y: 0.16, rx: 0.05 }, { y: 0.19, rx: 0.018 }], { seg: 24, rows: 3 });
     k.use('solid', F.bronze).cylinder(0, 0, 0.19, 0.24, 0.006, 0.006, 10, { top: false });
     k.loft(k.use('glow', F.warm).set('aFinish', 0, 0.5), [{ y: 0.225, rx: 0.13 }, { y: 0.415, rx: 0.1 }], { seg: 32, rows: 3, bottom: false, top: false });
-    k.lamps.push({ kind: 'globe', at: k.place([0, 0.32, 0]), radius: 0.11, day: false, color: F.warm.tint, power: 0.8 });
+    k.lamps.push({ kind: 'globe', at: k.place([0, 0.32, 0]), radius: 0.11, day: 0, color: F.warm.tint, power: 0.8 });
   });
 }
 

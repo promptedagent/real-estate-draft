@@ -95,8 +95,8 @@ export const F = {
   neutral: finish('#ffdcb4', 1),
 } as const;
 
-/** A light source, drawn as a glowing shape and sampled by the bake. */
-export type Lamp = { day: boolean; color: V3; power: number } & (
+/** A light source, drawn as a glowing shape and sampled by the bake. `day` is its strength in daylight, from 0 to 1. */
+export type Lamp = { day: number; color: V3; power: number } & (
   | { kind: 'spot'; at: V3; radius: number }
   | { kind: 'strip'; p0: V3; u: V3; v: V3 }
   | { kind: 'globe'; at: V3; radius: number }
@@ -285,14 +285,14 @@ export class Kit {
   /** Recessed ceiling light. */
   downlight(x: number, y: number, z: number, power = 1): void {
     this.use('solid', F.trim).cylinder(x, z, y - 0.006, y + 0.002, 0.052, 0.056, 20, { top: false, bottom: true });
-    this.use('glow', F.neutral).set('aFinish', 0, 0).disc(x, y - 0.0075, z, 0.036, 16, false);
-    this.lamps.push({ kind: 'spot', at: this.place([x, y - 0.02, z]), radius: 0.036, day: false, color: F.neutral.tint, power });
+    this.use('glow', F.neutral).set('aFinish', 1, 0).disc(x, y - 0.0075, z, 0.036, 16, false);
+    this.lamps.push({ kind: 'spot', at: this.place([x, y - 0.02, z]), radius: 0.036, day: 0.1, color: F.neutral.tint, power });
   }
 
   /** Glowing strip facing u x v. `shown` false keeps it out of sight. */
-  strip(p0: V3, u: V3, v: V3, power: number, options: { day?: boolean; shown?: boolean; look?: Finish } = {}): void {
-    const { day = false, shown = true, look = F.warm } = options;
-    if (shown) this.use('glow', look).set('aFinish', day ? 1 : 0, 0).rect(p0, u, v);
+  strip(p0: V3, u: V3, v: V3, power: number, options: { day?: number; shown?: boolean; look?: Finish } = {}): void {
+    const { day = 0, shown = true, look = F.warm } = options;
+    if (shown) this.use('glow', look).set('aFinish', day > 0 ? 1 : 0, 0).rect(p0, u, v);
     this.lamps.push({ kind: 'strip', p0: this.place(p0), u: this.place(u, 0), v: this.place(v, 0), day, color: look.tint, power });
   }
 

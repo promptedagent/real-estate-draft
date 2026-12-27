@@ -150,7 +150,7 @@ function vanity(k: Kit): void {
   k.mirror(4, F.mirrorClear, [x0, y0, z], [x1 - x0, 0, 0], [0, y1 - y0, 0]);
   const g = 0.02;
   const w = 0.014;
-  const day = { day: true, look: F.neutral };
+  const day = { day: 0.25, look: F.neutral };
   k.strip([x0 - g, y0, back + 0.004], [0, 0, w], [0, y1 - y0, 0], 0.5, day);
   k.strip([x0, y1 + g, back + 0.004 + w], [x1 - x0, 0, 0], [0, 0, -w], 0.5, day);
   k.strip([x0, y0 - g, back + 0.004], [x1 - x0, 0, 0], [0, 0, w], 0.5, day);

@@ -138,8 +138,7 @@ async function rooms(t, name) {
     await arrive(t);
     const at = await t.me();
     const here = await t.get('room');
-    const area = here === room.id || (room.id === 'kitchen' && here === 'living');
-    check(`${name}: walks to ${room.id}`, area && Math.hypot(at.x - room.position[0], at.z - room.position[1]) < 0.35 && isFree(at.x, at.z), `${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
+    check(`${name}: walks to ${room.id}`, here === room.id && Math.hypot(at.x - room.position[0], at.z - room.position[1]) < 0.35 && isFree(at.x, at.z), `${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
   }
   return Date.now() - start;
 }

@@ -1,33 +1,22 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
-import { mainBuilding } from '../../config/index.ts';
 import { random } from '../geometry/MeshBuilder.ts';
 import type { SiteMaterials } from '../materials/site.ts';
 import { stage } from '../stage.ts';
-import { computeMassing } from './massing.ts';
+import { openness } from './model.ts';
 import { PLANT_KINDS, plantGeometry } from './plants.ts';
 import { SITE_PARTS, type Site as SiteModel } from './siteGeometry.ts';
 
 const UP = new Vector3(0, 1, 0);
 
-/** Position of the block letter on the first slab edge, above the entrance. */
-export function signPlace() {
-  const m = computeMassing(mainBuilding);
-  const bay = mainBuilding.entranceBay;
-  return { text: mainBuilding.sign, x: (m.edges[bay] + m.edges[bay + 1]) / 2, y: m.levels[0].y - 0.21, z: m.balcony + 0.005 };
-}
-
 export function Site({ site, materials, shade }: { site: SiteModel; materials: SiteMaterials; shade: Uint8Array | null }) {
   const group = useMemo(() => {
     const root = new Group();
-    let offset = 0;
-    for (const part of SITE_PARTS) {
+    const open = openness(SITE_PARTS.map((part) => site.parts[part]), shade);
+    for (const [i, part] of SITE_PARTS.entries()) {
       const geometry = site.parts[part].toGeometry();
-      const count = geometry.attributes.position.count;
-      const open = shade ? shade.slice(offset, offset + count) : new Uint8Array(count).fill(255);
-      offset += count;
-      geometry.setAttribute('aOpen', new BufferAttribute(open, 1, true));
+      geometry.setAttribute('aOpen', new BufferAttribute(open[i], 1, true));
       const mesh = new Mesh(geometry, materials.parts[part]);
       mesh.name = `site-${part}`;
       mesh.receiveShadow = part !== 'lamp';

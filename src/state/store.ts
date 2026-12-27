@@ -23,6 +23,8 @@ export interface AppState {
   /** The visitor does not want to wait for the opening flight. */
   skipIntro: boolean;
   webgl: boolean;
+  /** The graphics card has dropped the model; only a reload brings it back. */
+  lost: boolean;
   quality: Quality;
   level: number | null;
   hoverLevel: number | null;
@@ -83,6 +85,7 @@ export const useApp = create<AppState>((set, get) => ({
   introDone: false,
   skipIntro: false,
   webgl: true,
+  lost: false,
   quality: 'high',
   level: null,
   hoverLevel: null,

@@ -206,10 +206,10 @@ function ceilings(k: Kit): void {
   const w = 0.03;
   const s = 0.05;
   const ly = y + lip + 0.012;
-  k.strip([a0 + s, ly, c1 - s], [0, 0, c0 - c1 + 2 * s], [-w, 0, 0], 1, { day: true });
-  k.strip([a1 - s, ly, c0 + s], [0, 0, c1 - c0 - 2 * s], [w, 0, 0], 1, { day: true });
-  k.strip([a0 + s, ly, c0 + s], [a1 - a0 - 2 * s, 0, 0], [0, 0, -w], 1, { day: true });
-  k.strip([a1 - s, ly, c1 - s], [a0 - a1 + 2 * s, 0, 0], [0, 0, w], 1, { day: true });
+  k.strip([a0 + s, ly, c1 - s], [0, 0, c0 - c1 + 2 * s], [-w, 0, 0], 1, { day: 0.2 });
+  k.strip([a1 - s, ly, c0 + s], [0, 0, c1 - c0 - 2 * s], [w, 0, 0], 1, { day: 0.2 });
+  k.strip([a0 + s, ly, c0 + s], [a1 - a0 - 2 * s, 0, 0], [0, 0, -w], 1, { day: 0.2 });
+  k.strip([a1 - s, ly, c1 - s], [a0 - a1 + 2 * s, 0, 0], [0, 0, w], 1, { day: 0.2 });
 
   b.polygon(box(2.2, -9.72, 5.6, -6.12), [], [0, CEILING.bed, 0], X, Z);
   b.polygon(box(2.2, -13.6, 5.6, -9.84), [], [0, CEILING.bed, 0], X, Z);

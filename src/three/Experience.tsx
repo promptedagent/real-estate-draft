@@ -75,6 +75,7 @@ export default function Experience() {
       onCreated={({ gl }) => {
         // Reading shader logs blocks the page while programs compile.
         gl.debug.checkShaderErrors = import.meta.env.DEV;
+        gl.domElement.addEventListener('webglcontextlost', () => useApp.getState().set({ lost: true }));
       }}
     >
       <Director />

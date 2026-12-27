@@ -71,8 +71,8 @@ function mainRun(k: Kit): void {
   hood.box(3.602, 1.6, 0.012, 4.198, 1.7, 0.36, { skip: FACE.nz });
   hood.box(3.602, 1.575, 0.012, 4.198, 1.6, 0.47, { skip: FACE.nz });
   k.use('solid', F.darkSteel).box(3.66, 1.571, 0.05, 4.14, 1.575, 0.42, { skip: FACE.py });
-  k.strip([3.06, 1.476, 0.05], [0.53, 0, 0], [0, 0, 0.012], 0.55);
-  k.strip([4.21, 1.476, 0.05], [1.02, 0, 0], [0, 0, 0.012], 0.55);
+  k.strip([3.06, 1.476, 0.05], [0.53, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
+  k.strip([4.21, 1.476, 0.05], [1.02, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
 
   // Kettle, boards and a jar of wooden spoons.
   k.frame.at(4.62, 0.92, 0.26, 0, () => {
@@ -132,7 +132,7 @@ function sideRun(k: Kit): void {
   k.use('solid', F.sage).box(X(-5.67), 1.48, 0, X(-4.42), 2.392, 0.33, { skip: FACE.nz });
   front(k, F.sage, X(-5.67), X(-5.05), 1.468, 2.392, 0.33);
   front(k, F.sage, X(-5.05), X(-4.42), 1.468, 2.392, 0.33);
-  k.strip([X(-5.6), 1.476, 0.05], [1.16, 0, 0], [0, 0, 0.012], 0.55);
+  k.strip([X(-5.6), 1.476, 0.05], [1.16, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
 
   // Housing with the dark fridge.
   const h = k.use('solid', F.black);

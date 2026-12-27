@@ -1,23 +1,21 @@
 import { useEffect, useMemo } from 'react';
 import { BufferAttribute, DoubleSide, FrontSide, Group, Mesh, type Material } from 'three';
-import { mainBuilding, project, tour, tourUnit, type BuildingConfig } from '../../config/index.ts';
+import { mainBuilding, type BuildingConfig } from '../../config/index.ts';
 import type { ExteriorAssets } from '../assets.ts';
 import { createBuildingMaterials, floorDepthMaterial } from '../materials/building.ts';
 import { stage, type FloorState } from '../stage.ts';
-import { buildBuilding, BUILDING_PARTS, NEIGHBOUR, type BuildingOptions } from './buildingGeometry.ts';
+import { buildBuilding, BUILDING_PARTS, type BuildingOptions } from './buildingGeometry.ts';
+import { MAIN_OPTIONS, neighbour, NEIGHBOUR_OPTIONS, NEIGHBOUR_PLACE, openness, type Shade } from './model.ts';
 
 function block(building: BuildingConfig, floors: FloorState, assets: ExteriorAssets, options: BuildingOptions, shade: Uint8Array | null): Group {
   const root = new Group();
   const materials = createBuildingMaterials({ deck: assets.stone }, floors);
   const depth = { single: floorDepthMaterial(floors, FrontSide), double: floorDepthMaterial(floors, DoubleSide) };
   const { parts } = buildBuilding(building, options);
-  let offset = 0;
-  for (const part of BUILDING_PARTS) {
+  const open = openness(BUILDING_PARTS.map((part) => parts[part]), shade);
+  for (const [i, part] of BUILDING_PARTS.entries()) {
     const geometry = parts[part].toGeometry();
-    const count = geometry.attributes.position.count;
-    const open = shade ? shade.slice(offset, offset + count) : new Uint8Array(count).fill(255);
-    offset += count;
-    geometry.setAttribute('aOpen', new BufferAttribute(open, 1, true));
+    geometry.setAttribute('aOpen', new BufferAttribute(open[i], 1, true));
     const mesh = new Mesh(geometry, materials[part]);
     mesh.name = `${building.id}-${part}`;
     const seeThrough = part === 'glass' || part === 'screen';
@@ -32,17 +30,15 @@ function block(building: BuildingConfig, floors: FloorState, assets: ExteriorAss
   return root;
 }
 
-export function Building({ assets, shade }: { assets: ExteriorAssets; shade: { main: Uint8Array | null; neighbour: Uint8Array | null } }) {
+export function Building({ assets, shade }: { assets: ExteriorAssets; shade: Shade }) {
   const group = useMemo(() => {
     const root = new Group();
-    root.add(block(mainBuilding, stage.floors, assets, { shell: { level: tour.level, bay: tourUnit.bays[1] } }, shade.main));
-    const other = project.buildings.find((b) => b.id !== project.mainBuilding);
-    if (other) {
-      const neighbour = block(other, stage.neighbour, assets, { simple: true }, shade.neighbour);
-      neighbour.position.set(NEIGHBOUR.x, 0, NEIGHBOUR.z);
-      neighbour.rotation.y = NEIGHBOUR.turn;
-      neighbour.name = 'neighbour';
-      root.add(neighbour);
+    root.add(block(mainBuilding, stage.floors, assets, MAIN_OPTIONS, shade.main));
+    if (neighbour) {
+      const other = block(neighbour, stage.neighbour, assets, NEIGHBOUR_OPTIONS, shade.neighbour);
+      other.applyMatrix4(NEIGHBOUR_PLACE);
+      other.name = 'neighbour';
+      root.add(other);
     }
     return root;
   }, [assets, shade]);

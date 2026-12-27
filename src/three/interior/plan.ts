@@ -16,9 +16,10 @@ export interface Room {
   rect: Rect;
 }
 
+/** Where two rooms share a space, the later one in the list counts. */
 export const ROOMS: readonly Room[] = [
   { id: 'living', rect: [0, -4.2, 5.6, -0.25] },
-  { id: 'kitchen', rect: [2.2, -6, 5.6, -4.2] },
+  { id: 'kitchen', rect: [2.2, -6, 5.6, -3.6] },
   { id: 'hall', rect: [0, -10.85, 2.05, -4.2] },
   { id: 'bath', rect: [0, -13.6, 2.05, -10.97] },
   { id: 'bed1', rect: [2.2, -9.72, 5.6, -6.12] },
@@ -132,4 +133,4 @@ export function solids(wall: Wall): Rect[] {
 }
 
 export const roomAt = (x: number, z: number): string | null =>
-  ROOMS.find(({ rect }) => x >= rect[0] - 0.1 && x <= rect[2] + 0.1 && z >= rect[1] - 0.1 && z <= rect[3] + 0.1)?.id ?? null;
+  ROOMS.findLast(({ rect }) => x >= rect[0] - 0.1 && x <= rect[2] + 0.1 && z >= rect[1] - 0.1 && z <= rect[3] + 0.1)?.id ?? null;

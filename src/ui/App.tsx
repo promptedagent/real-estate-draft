@@ -60,6 +60,21 @@ function Scene() {
   );
 }
 
+/** Says so when the graphics card gives up, instead of leaving an empty window. */
+function Lost() {
+  const { t } = useTexts();
+  const lost = useApp((s) => s.lost && s.webgl);
+  if (!lost) return null;
+  return (
+    <div className="lost" role="alert">
+      <p>{t.fallback.lost}</p>
+      <button type="button" className="button" onClick={() => location.reload()}>
+        {t.fallback.reload}
+      </button>
+    </div>
+  );
+}
+
 /** Escape always leads one step back out. */
 function useEscape(): void {
   useEffect(() => {
@@ -117,6 +132,7 @@ export function App() {
       )}
       <Intro />
       <SkipFlight />
+      <Lost />
     </>
   );
 }
