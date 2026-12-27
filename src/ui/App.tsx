@@ -11,7 +11,7 @@ import { TopBar } from './TopBar.tsx';
 const Experience = lazy(() => import('../three/Experience.tsx'));
 const Hud = lazy(() => import('./Hud.tsx'));
 
-const withoutModel = () => useApp.getState().set({ webgl: false, ready: true, introDone: true, skipIntro: true });
+const withoutModel = () => useApp.getState().set({ webgl: false, broken: true, ready: true, introDone: true, skipIntro: true });
 
 /** The page stays usable when the 3D code cannot start. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {

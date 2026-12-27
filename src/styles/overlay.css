@@ -773,7 +773,12 @@ kbd {
     display: none;
   }
 
+  /* Outlined: the floor with the tour. Filled: the floor that was tapped. */
   .rail li:has([data-tour]) .storey {
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+
+  .rail .storey[data-hover] {
     background: var(--color-ink);
     color: var(--color-paper);
   }

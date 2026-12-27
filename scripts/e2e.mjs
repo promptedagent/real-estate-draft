@@ -89,7 +89,12 @@ async function open(browser, { width, height, touch = false, query = '?debug', h
       await page.evaluate((i) => document.getElementById(i).scrollIntoView({ behavior: 'instant' }), id);
       await wait(250);
     },
-    shot: (name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: 'jpeg', quality: 84 }) : null),
+    // Headless Edge can leave a panel empty in the first picture after a change, so the second one counts.
+    shot: async (name) => {
+      if (!SHOTS) return;
+      await page.screenshot();
+      await page.screenshot({ path: `${SHOTS}/${name}.jpg`, type: 'jpeg', quality: 84 });
+    },
   };
   return t;
 }

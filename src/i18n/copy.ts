@@ -42,7 +42,7 @@ const en = {
 
   floors: {
     title: (count: number) => `${count} floors, each one opens`,
-    lede: 'Every window here is a home. The lit ones are still available.',
+    lede: 'In this list every window is a home. The lit ones are still available.',
     note: 'Availability is sample data.',
     floor: (level: number) => `Floor ${level}`,
     open: (level: number) => `Open floor ${level}`,
@@ -60,20 +60,21 @@ const en = {
   features: {
     cornerLoggia: 'Corner loggia',
     loggia: 'Loggia',
-    frontBalcony: 'Balcony to the street',
-    rearBalcony: 'Balcony to the hills',
+    frontBalcony: 'Street-facing balcony',
+    rearBalcony: 'Rear balcony',
     terrace: 'Terrace',
     pergola: 'Terrace with pergola',
     openKitchen: 'Open kitchen',
     wardrobes: 'Built-in wardrobes',
     dualAspect: 'Windows on two sides',
-    tallCeiling: 'Tall ceiling',
+    tallCeiling: 'High ceilings',
     laundry: 'Laundry niche',
   } satisfies Record<FeatureKey, string>,
 
   apartment: {
     title: (unit: string, level: number) => `${unit} takes the corner of floor ${level}`,
-    lede: 'Two bedrooms and a loggia around one open living room. Pick a room to start there.',
+    lede: 'Two bedrooms and a loggia around one open living room.',
+    pick: 'Pick a room to start there.',
     start: 'Start virtual tour',
     startIn: (room: string) => `Start the tour in: ${room}`,
     plan: (unit: string) => `Floor plan of ${unit}`,
@@ -111,8 +112,8 @@ const en = {
     message: 'Message (optional)',
     send: 'Send request',
     sending: 'Sending',
-    nameError: 'Write your name, so the office knows who to ask for.',
-    reachError: 'Write an email like name@example.com or a phone number with at least 7 digits.',
+    nameError: 'Enter your name, so the office knows who to ask for.',
+    reachError: 'Enter an email address like name@example.com or a phone number with at least 7 digits.',
     demoTitle: 'Checked, but not sent',
     demo: 'This is a demonstration, so no request was made and nothing was stored. On the live site it would now reach the sales office.',
     sentTitle: 'Request sent',
@@ -154,6 +155,7 @@ const en = {
     homes: 'Homes on this floor',
     all: 'All homes on this floor',
     note: 'Areas, plans and availability are sample data.',
+    sample: 'sample data',
     ask: 'Ask about this home',
     only: (unit: string) => `Only ${unit} can be walked through in this demonstration.`,
     goTo: (unit: string) => `Go to ${unit}`,
@@ -167,7 +169,7 @@ const en = {
     leave: 'Leave the apartment',
     leaveShort: 'Leave',
     preparing: 'Preparing the apartment',
-    skip: 'Skip the flight',
+    skip: 'Skip ahead',
     rooms: 'Rooms',
     help: 'Controls',
     closeHelp: 'Got it',
@@ -183,6 +185,8 @@ const en = {
   fallback: {
     title: 'The 3D model cannot run here',
     text: 'This browser has no WebGL 2. The floors, plans and details below still work.',
+    brokenTitle: 'The 3D model did not load',
+    broken: 'Part of it did not arrive, usually because of a weak connection. The floors, plans and details below still work.',
     lost: 'The graphics card dropped the 3D model.',
     reload: 'Load it again',
   },
@@ -191,8 +195,8 @@ const en = {
 export type Copy = typeof en;
 
 const tr: Copy = {
-  title: (name) => `${name}, etkileşimli 3D gösterim`,
-  description: (name) => `${name} binasını 3D olarak çevirin, istediğiniz katı açın ve eşyalı bir dairenin içinde yürüyün. Prompted Agency tarafından örnek verilerle hazırlanmış bir gösterimdir.`,
+  title: (name) => `${name}, etkileşimli 3D demo`,
+  description: (name) => `${name} binasını 3D olarak döndürün, istediğiniz katı açın ve eşyalı bir dairenin içinde yürüyün. Prompted Agency tarafından örnek verilerle hazırlanmış bir demodur.`,
 
   intro: {
     loading: 'Model hazırlanıyor',
@@ -221,20 +225,20 @@ const tr: Copy = {
 
   hero: {
     title: 'Bir kat açın, içeri girin.',
-    lede: 'Binayı çevirin, bir katı açın, sonra daireyi gezin.',
+    lede: 'Binayı döndürün, bir katı açın, sonra daireyi gezin.',
     explore: 'Binayı keşfedin',
     tour: 'Doğrudan daireye gidin',
-    note: 'Bir tasarım gösterimidir, geliştirici firmanın sitesi değildir.',
+    note: 'Bu bir tasarım demosudur, projenin resmî web sitesi değildir.',
   },
 
   floors: {
     title: (count) => `${count} kat, her biri açılıyor`,
-    lede: 'Buradaki her pencere bir daire. Işığı yananlar hâlâ müsait.',
+    lede: 'Bu listede her pencere bir daire. Işığı yananlar hâlâ müsait.',
     note: 'Müsaitlik bilgisi örnek veridir.',
     floor: (level) => `${level}. kat`,
     open: (level) => `${level}. katı açın`,
-    count: (free, total) => `${total} daireden ${free} müsait`,
-    short: (free) => (free === 0 ? 'yok' : `${free} daire`),
+    count: (free, total) => `${total} daireden ${free} tanesi müsait`,
+    short: (free) => (free === 0 ? 'yok' : `${free} müsait`),
     ground: 'Giriş ve spor salonu',
     tour: 'Sanal tur',
     list: 'Binanın katları',
@@ -242,13 +246,13 @@ const tr: Copy = {
 
   status: { available: 'Müsait', reserved: 'Rezerve', sold: 'Satıldı' },
 
-  layout: { '1+1': '1 yatak odası', '2+1': '2 yatak odası', '3+1': '3 yatak odası' },
+  layout: { '1+1': '1+1', '2+1': '2+1', '3+1': '3+1' },
 
   features: {
     cornerLoggia: 'Köşe balkon',
     loggia: 'Gömme balkon',
     frontBalcony: 'Sokağa bakan balkon',
-    rearBalcony: 'Tepelere bakan balkon',
+    rearBalcony: 'Arka balkon',
     terrace: 'Teras',
     pergola: 'Pergolalı teras',
     openKitchen: 'Açık mutfak',
@@ -260,7 +264,8 @@ const tr: Copy = {
 
   apartment: {
     title: (unit, level) => `${unit}, ${level}. katın köşesinde`,
-    lede: 'Açık bir oturma odasının çevresinde iki yatak odası ve bir balkon. Başlamak istediğiniz odayı seçin.',
+    lede: 'Açık planlı salonun çevresinde iki yatak odası ve bir balkon.',
+    pick: 'Başlamak istediğiniz odayı seçin.',
     start: 'Sanal turu başlatın',
     startIn: (room) => `Tura buradan başlayın: ${room}`,
     plan: (unit) => `${unit} kat planı`,
@@ -278,7 +283,7 @@ const tr: Copy = {
     furnishing: 'Eşya',
     furnished: 'Tam eşyalı',
     unfurnished: 'Eşyasız',
-    listingNote: 'Rakamlar, B Blok’taki benzer bir dairenin yayımlanmış ilanından alındı. Model A Blok’a göre hazırlandı. Buradaki bilgiler satış teklifi değildir.',
+    listingNote: 'Rakamlar, B Blok’taki benzer bir dairenin yayımlanmış ilanından alındı. Model A Blok’a göre hazırlandı. Buradaki hiçbir bilgi teklif niteliği taşımaz.',
   },
 
   grounds: {
@@ -290,7 +295,7 @@ const tr: Copy = {
 
   viewing: {
     title: 'Randevu isteyin',
-    lede: 'Bir talep satış ofisine böyle ulaşırdı. Bu gösterimde bilgiler tarayıcınızda kalır.',
+    lede: 'Gerçek web sitesinde talebiniz satış ofisine bu formla ulaşır. Bu demoda bilgiler tarayıcınızda kalır.',
     name: 'Ad soyad',
     reach: 'Telefon veya e-posta',
     unit: 'Daire',
@@ -301,31 +306,31 @@ const tr: Copy = {
     nameError: 'Ofisin kime döneceğini bilmesi için adınızı yazın.',
     reachError: 'ad@ornek.com gibi bir e-posta veya en az 7 haneli bir telefon numarası yazın.',
     demoTitle: 'Kontrol edildi, gönderilmedi',
-    demo: 'Bu bir gösterim olduğu için talep oluşturulmadı ve hiçbir bilgi kaydedilmedi. Gerçek sitede talebiniz şimdi satış ofisine ulaşırdı.',
+    demo: 'Bu bir demo olduğu için talep oluşturulmadı ve hiçbir bilgi kaydedilmedi. Gerçek web sitesinde talebiniz şimdi satış ofisine ulaşırdı.',
     sentTitle: 'Talep gönderildi',
     sent: 'Talebiniz satış ofisine ulaştı, size dönüş yapılacak.',
     failed: 'Gönderilemedi. Lütfen bir dakika sonra yeniden deneyin.',
-    again: 'Yeni bir talep yazın',
+    again: 'Yeni talep oluşturun',
     whatsapp: 'Ya da WhatsApp’tan yazın',
-    whatsappText: 'Daire numarası yazılı bir sohbet açar.',
+    whatsappText: 'Sohbet, daire numarası hazır yazılmış olarak açılır.',
     whatsappOpen: 'WhatsApp’ı açın',
-    whatsappDemo: 'Bu gösterimde bağlı bir numara yok, bu yüzden sohbet açılmaz.',
+    whatsappDemo: 'Bu demoda bağlı bir numara yok, bu yüzden sohbet açılmaz.',
     whatsappMessage: (unit, name) => `Merhaba, ${name} projesindeki ${unit} için randevu almak istiyorum.`,
   },
 
   footer: {
     by: 'Tasarım:',
-    about: 'Bağımsız bir gösterimdir, projenin resmî sitesi değildir.',
+    about: 'Bağımsız bir demodur, projenin resmî web sitesi değildir.',
     limits: 'Sokak cephesi bir fotoğrafa göre modellendi. Diğer cepheler, planlar, fiyatlar ve müsaitlik bilgileri örnektir.',
   },
 
   explorer: {
     label: 'Bina gezgini',
-    stage: 'Binanın 3D görünümü. Ok tuşları çevirir, artı ve eksi yakınlaştırır.',
+    stage: 'Binanın 3D görünümü. Ok tuşları döndürür, artı yakınlaştırır, eksi uzaklaştırır.',
     back: 'Sayfaya dön',
     backShort: 'Sayfa',
-    hintMouse: 'Çevirmek için sürükleyin, yakınlaşmak için kaydırın, açmak için bir kata tıklayın.',
-    hintTouch: 'Çevirmek için sürükleyin, iki parmakla yakınlaşın, bir kata dokunun.',
+    hintMouse: 'Döndürmek için sürükleyin, yakınlaşmak için kaydırın, açmak için bir kata tıklayın.',
+    hintTouch: 'Döndürmek için sürükleyin, iki parmakla yakınlaşın, bir kata dokunun.',
     views: 'Kamera açıları',
     zoomIn: 'Yakınlaş',
     zoomOut: 'Uzaklaş',
@@ -341,8 +346,9 @@ const tr: Copy = {
     homes: 'Bu kattaki daireler',
     all: 'Bu kattaki tüm daireler',
     note: 'Alanlar, planlar ve müsaitlik bilgisi örnek veridir.',
-    ask: 'Bu daireyi sorun',
-    only: (unit) => `Bu gösterimde yalnızca ${unit} içinde yürünebilir.`,
+    sample: 'örnek veri',
+    ask: 'Bu daire hakkında bilgi alın',
+    only: (unit) => `Bu demoda sanal tur yalnızca ${unit} için var.`,
     goTo: (unit) => `${unit} dairesine gidin`,
     features: 'Özellikler',
     unit: (id) => `Daire ${id}`,
@@ -354,12 +360,12 @@ const tr: Copy = {
     leave: 'Daireden çık',
     leaveShort: 'Çık',
     preparing: 'Daire hazırlanıyor',
-    skip: 'Uçuşu atla',
+    skip: 'Geçişi atla',
     rooms: 'Odalar',
     help: 'Kontroller',
     closeHelp: 'Anladım',
     walk: 'Bu tuşlarla veya oklarla yürüyün',
-    look: 'Fareyle bakmak için görüntüye tıklayın ya da sürükleyin',
+    look: 'Fareyle etrafa bakmak için görüntüye tıklayın ya da görüntüyü sürükleyin',
     release: 'Esc fareyi serbest bırakır',
     walkTouch: 'Yürümek için soldaki halkayı kullanın',
     lookTouch: 'Etrafa bakmak için görüntüyü sürükleyin',
@@ -370,6 +376,8 @@ const tr: Copy = {
   fallback: {
     title: '3D model burada çalışmıyor',
     text: 'Bu tarayıcıda WebGL 2 yok. Aşağıdaki katlar, planlar ve bilgiler yine de kullanılabilir.',
+    brokenTitle: '3D model yüklenemedi',
+    broken: 'Bir bölümü ulaşmadı, bunun nedeni çoğunlukla zayıf bağlantıdır. Aşağıdaki katlar, planlar ve bilgiler yine de kullanılabilir.',
     lost: 'Ekran kartı 3D modeli kapattı.',
     reload: 'Yeniden yükleyin',
   },

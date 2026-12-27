@@ -96,6 +96,7 @@ function FloorTip({ touch }: { touch: boolean }) {
       <strong>{t.floors.floor(level)}</strong>
       <span>{t.floors.count(freeOn(floor), floor.units.length)}</span>
       {isTourLevel(level) && <span>{t.explorer.tourPin(tour.unit)}</span>}
+      <span className="note">{t.floors.note}</span>
       {touch && (
         <button type="button" className="button" onClick={() => useApp.getState().openFloor(level)}>
           {t.floors.open(level)}
@@ -109,6 +110,8 @@ function Explorer({ touch, compact }: { touch: boolean; compact: boolean }) {
   const { t, say } = useTexts();
   const preset = useApp((s) => s.preset);
   const turned = useApp((s) => s.turned);
+  // The card of a tapped floor takes the place of the hint.
+  const tapped = useApp((s) => touch && s.hoverLevel !== null);
   const { flyTo } = useApp.getState();
   return (
     <div className="hud" role="region" aria-label={t.explorer.label}>
@@ -116,7 +119,7 @@ function Explorer({ touch, compact }: { touch: boolean; compact: boolean }) {
         <FloorPicker compact />
       </div>
       <div className="dock">
-        {!turned && <p className="hint">{touch ? t.explorer.hintTouch : t.explorer.hintMouse}</p>}
+        {!turned && !tapped && <p className="hint">{touch ? t.explorer.hintTouch : t.explorer.hintMouse}</p>}
         <div className="dock__row">
           <div className="views" role="group" aria-label={t.explorer.views}>
             {project.cameras

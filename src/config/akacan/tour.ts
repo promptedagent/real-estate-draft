@@ -21,7 +21,7 @@ export const cornerTour: TourConfig = {
     monthlyRent: { amount: 1300, currency: 'GBP' },
   },
   rooms: [
-    { id: 'living', label: { en: 'Living room', tr: 'Oturma odası' }, position: [0.95, -3.55], heading: -128 },
+    { id: 'living', label: { en: 'Living room', tr: 'Salon' }, position: [0.95, -3.55], heading: -128 },
     { id: 'kitchen', label: { en: 'Kitchen', tr: 'Mutfak' }, position: [2.7, -3.8], heading: -46 },
     { id: 'hall', label: { en: 'Hall', tr: 'Hol' }, position: [1.35, -6.7], heading: 8 },
     { id: 'bed1', label: { en: 'Main bedroom', tr: 'Ebeveyn yatak odası' }, position: [3.1, -9.05], heading: -150 },

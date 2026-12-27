@@ -22,6 +22,9 @@ export function track<T>(work: Promise<T>): Promise<T> {
 
 export const asset = (path: string): string => `${import.meta.env.BASE_URL}${path}`;
 
+/** A dropped connection gets a second chance before the page gives up on the model. */
+const twice = <T>(load: () => Promise<T>): Promise<T> => load().catch(() => new Promise((r) => setTimeout(r, 900)).then(load));
+
 const once = <T>(key: string, load: () => Promise<T>): Promise<T> => {
   let entry = cache.get(key) as Promise<T> | undefined;
   if (!entry) {
@@ -33,7 +36,7 @@ const once = <T>(key: string, load: () => Promise<T>): Promise<T> => {
 
 export const texture = (name: string, options: { repeat?: boolean } = {}): Promise<Texture> =>
   once(`texture:${name}`, async () => {
-    const map = await loader.loadAsync(asset(`textures/${name}.webp`));
+    const map = await twice(() => loader.loadAsync(asset(`textures/${name}.webp`)));
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 8;
     if (options.repeat ?? true) map.wrapS = map.wrapT = RepeatWrapping;
@@ -43,7 +46,7 @@ export const texture = (name: string, options: { repeat?: boolean } = {}): Promi
 /** Raw bytes, or null when the file is missing so that the scene can still be shown. */
 export const bytes = (path: string): Promise<Uint8Array | null> =>
   once(`bytes:${path}`, async () => {
-    const response = await fetch(asset(path));
+    const response = await twice(() => fetch(asset(path)));
     if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return null;
     return new Uint8Array(await response.arrayBuffer());
   });
@@ -92,7 +95,7 @@ export interface InteriorAssets {
 const lightmap = (name: string): Promise<Texture | null> =>
   once(`light:${name}`, async () => {
     try {
-      const map = await loader.loadAsync(asset(`baked/${name}.webp`));
+      const map = await twice(() => loader.loadAsync(asset(`baked/${name}.webp`)));
       map.colorSpace = NoColorSpace;
       map.flipY = false;
       map.generateMipmaps = false;

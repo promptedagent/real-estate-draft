@@ -2,8 +2,9 @@
 
 It is Tenor Sans by Denis Masharov (SIL Open Font License) with three faults repaired that
 spoil Turkish: the dotless i carries a dot, s with cedilla has a loose tick instead of a
-cedilla, and the hinting pushes the dots of O umlaut into the letter at text sizes. The
-licence reserves the original name, so the changed font has another one.
+cedilla, and the hinting pushes the dots of O umlaut into the letter at text sizes. The raised
+2 of square metres is added. The licence reserves the original name, so the changed font has
+another one.
 
     pip install fonttools brotli
     python scripts/font.py
@@ -49,11 +50,11 @@ def span(contour, low, high):
     return min(xs), max(xs)
 
 
-def draw(pieces):
+def draw(pieces, scale=1):
     """Glyph made of (contours, shift) pairs."""
     pen = TTGlyphPen(None)
     for parts, (dx, dy) in pieces:
-        moved = TransformPen(pen, (1, 0, 0, 1, dx, dy))
+        moved = TransformPen(pen, (scale, 0, 0, scale, dx, dy))
         for contour in parts:
             for operator, points in contour:
                 getattr(moved, operator)(*points)
@@ -86,6 +87,11 @@ for name, base, code in (('scedilla', 's', 0x15F), ('Scedilla', 'S', 0x15E)):
 
 for name, code in (('gbreve', 0x11F), ('Gbreve', 0x11E), ('Idotaccent', 0x130)):
     put(name, code, draw([(contours(extra, name), (0, 0))]), extra['hmtx'][name][0])
+
+# The raised 2 of "m²" is missing in the original. A smaller 2 ends level with the figures.
+two = contours(font, 'two')
+SMALL = 0.62
+put('twosuperior', 0xB2, draw([(two, (0, round(height(two[0])[1] * (1 - SMALL))))], SMALL), round(font['hmtx']['two'][0] * SMALL))
 
 # New letters are spaced like the plain ones.
 TWINS = {'s': 'scedilla', 'S': 'Scedilla', 'g': 'gbreve', 'G': 'Gbreve', 'I': 'Idotaccent'}
@@ -141,7 +147,7 @@ for record in list(font['name'].names):
     plain = {1: NAME, 3: f'{NAME}: 1.0', 4: NAME, 6: NAME.replace(' ', '')}.get(record.nameID)
     if plain:
         record.string = plain
-font['name'].setName('Changed copy of a font by Denis Masharov: Turkish letters corrected, hinting removed.', 10, 3, 1, 0x409)
+font['name'].setName('Changed copy of a font by Denis Masharov: Turkish letters corrected, raised 2 added, hinting removed.', 10, 3, 1, 0x409)
 
 font.flavor = 'woff2'
 OUT.parent.mkdir(exist_ok=True)

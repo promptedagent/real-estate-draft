@@ -22,6 +22,7 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
       <p className="unit__status">
         <i className="window" data-status={unit.status} />
         {t.status[unit.status]}
+        <span className="note">({t.floor.sample})</span>
       </p>
       <p className="figures">
         <span>
@@ -56,11 +57,12 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
             {t.floor.ask}
           </button>
         )}
-        {withTour ? (
+        {withTour && (
           <button type="button" className="link" onClick={() => askAbout(unit.id)}>
             {t.floor.ask}
           </button>
-        ) : (
+        )}
+        {!withTour && webgl && (
           <p className="note">
             {t.floor.only(tour.unit)}{' '}
             <button type="button" className="link" onClick={() => selectUnit(tour.unit)}>
@@ -78,6 +80,7 @@ export function FloorPanel() {
   const level = useApp((s) => (s.view === 'floor' ? s.level : null));
   const unitId = useApp((s) => s.unit);
   const hover = useApp((s) => s.hoverUnit);
+  const webgl = useApp((s) => s.webgl);
   const { openFloor, selectUnit, set } = useApp.getState();
   const panel = useRef<HTMLElement>(null);
 
@@ -114,20 +117,20 @@ export function FloorPanel() {
           <ul className="homes" aria-label={t.floor.homes} onPointerLeave={() => set({ hoverUnit: null })}>
             {floor.units.map((u) => (
               <li key={u.id}>
-                <button type="button" className="home" data-hover={hover === u.id || undefined} data-tour={u.id === tour.unit || undefined} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: u.id })} onFocus={(e) => e.currentTarget.matches(':focus-visible') && set({ hoverUnit: u.id })} onBlur={() => set({ hoverUnit: null })} onClick={() => selectUnit(u.id)}>
+                <button type="button" className="home" data-hover={hover === u.id || undefined} data-tour={(webgl && u.id === tour.unit) || undefined} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: u.id })} onFocus={(e) => e.currentTarget.matches(':focus-visible') && set({ hoverUnit: u.id })} onBlur={() => set({ hoverUnit: null })} onClick={() => selectUnit(u.id)}>
                   <i className="window" data-status={u.status} />
                   <span className="home__id">{u.id}</span>
                   <span className="home__size">
                     {t.layout[u.layout]}, {area(u.area)}
                   </span>
-                  <span className="home__status">{u.id === tour.unit ? t.floors.tour : t.status[u.status]}</span>
+                  <span className="home__status">{webgl && u.id === tour.unit ? t.floors.tour : t.status[u.status]}</span>
                 </button>
               </li>
             ))}
           </ul>
           <StatusLegend />
           <p className="note">{t.floor.note}</p>
-          {level !== tour.level && (
+          {webgl && level !== tour.level && (
             <p className="note">
               {t.floor.only(tour.unit)}{' '}
               <button type="button" className="link" onClick={() => selectUnit(tour.unit)}>

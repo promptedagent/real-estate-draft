@@ -74,6 +74,12 @@ const REAR_RIGHT: Slot[] = [
 
 const TYPICAL_SLOTS = (tour?: string): Slot[] => [corner(tour), ...FRONT_WIDE, ...FRONT_LEFT, ...REAR_LEFT, ...REAR_RIGHT];
 
+/** Lower floors have a plain front behind the running balcony. */
+const withoutLoggia = (slot: Slot): Slot => ({
+  ...slot,
+  features: slot.features.map((key) => (key === 'loggia' || key === 'cornerLoggia' ? 'frontBalcony' : key)),
+});
+
 const D: Opening = 'door';
 /** Rear door of the corner apartments, moved over to the second bedroom. */
 const REAR_CORNER: OpeningSpec = { kind: 'door', shift: 0.775 };
@@ -88,7 +94,7 @@ function typical(level: number, statuses: string, options: { loggias: boolean; t
       : [D, D, D, 'wide', D, D, D, D, D, D, D, D, D],
     rear: REAR_TYPICAL,
     screens: [2, 4, 6, 9, 12],
-    units: units(level, TYPICAL_SLOTS(options.tour), statuses),
+    units: units(level, options.loggias ? TYPICAL_SLOTS(options.tour) : TYPICAL_SLOTS().map(withoutLoggia), statuses),
   };
 }
 
@@ -202,8 +208,8 @@ export const blockA: BuildingConfig = {
       units: units(
         10,
         [
-          { bays: [5, 7], side: 'through', layout: '3+1', area: 176, features: ['pergola', 'terrace', 'openKitchen', 'wardrobes', 'laundry'] },
-          { bays: [2, 4], side: 'through', layout: '3+1', area: 168, features: ['terrace', 'dualAspect', 'openKitchen', 'wardrobes', 'laundry'] },
+          { bays: [5, 7], side: 'through', layout: '3+1', area: 176, features: ['pergola', 'openKitchen', 'wardrobes', 'laundry'] },
+          { bays: [2, 4], side: 'through', layout: '3+1', area: 168, features: ['frontBalcony', 'dualAspect', 'openKitchen', 'wardrobes', 'laundry'] },
         ],
         'AS',
       ),

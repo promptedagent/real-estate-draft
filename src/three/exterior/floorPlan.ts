@@ -164,7 +164,7 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
     b(1.1, -13.55, 2, -13.1, 0.84);
     b(0.05, -13.55, 0.95, -12.65, 0.08, 0, 0.02);
     b(0.02, -12.2, 0.6, -11.8, 0.42);
-    b(0.05, 0.25, 0.85, 2.4, 0.7, 0.05, 0.08);
+    if (l.config.front[ORIGIN.bay - l.config.bays[0]] === 'corner') b(0.05, 0.25, 0.85, 2.4, 0.7, 0.05, 0.08);
   }
 
   // Stairs and lifts.

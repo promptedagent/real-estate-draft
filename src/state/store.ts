@@ -25,6 +25,8 @@ export interface AppState {
   /** The visitor does not want to wait for the opening flight. */
   skipIntro: boolean;
   webgl: boolean;
+  /** WebGL is there, but the model or a part of it did not arrive. */
+  broken: boolean;
   /** The graphics card has dropped the model; only a reload brings it back. */
   lost: boolean;
   quality: Quality;
@@ -90,6 +92,7 @@ export const useApp = create<AppState>((set, get) => ({
   introDone: false,
   skipIntro: false,
   webgl: true,
+  broken: false,
   lost: false,
   quality: 'high',
   sharpness: 1.75,

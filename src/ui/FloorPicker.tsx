@@ -22,12 +22,13 @@ export function FloorPicker({ compact = false }: { compact?: boolean }) {
   const { t } = useTexts();
   const hover = useApp((s) => s.hoverLevel);
   const level = useApp((s) => s.level);
+  const webgl = useApp((s) => s.webgl);
   const { openFloor, set } = useApp.getState();
   return (
     <ol className={compact ? 'picker picker--compact' : 'picker'} aria-label={t.floors.list} onPointerLeave={() => set({ hoverLevel: null })}>
       {floorsDown.map((floor) => {
         const free = freeOn(floor);
-        const withTour = isTourLevel(floor.level);
+        const withTour = webgl && isTourLevel(floor.level);
         const mark = () => set({ hoverLevel: floor.level });
         return (
           <li key={floor.level} style={outline(floor)}>
@@ -45,7 +46,7 @@ export function FloorPicker({ compact = false }: { compact?: boolean }) {
               <span className="storey__number">{floor.level}</span>
               <span className="storey__face">
                 {[...floor.units].reverse().map((unit) => (
-                  <i key={unit.id} className="window" data-status={unit.status} data-tour={unit.tour ? '' : undefined} />
+                  <i key={unit.id} className="window" data-status={unit.status} data-tour={webgl && unit.tour ? '' : undefined} />
                 ))}
               </span>
               {!compact && <span className="storey__free">{withTour ? t.floors.tour : t.floors.short(free)}</span>}

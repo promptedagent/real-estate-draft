@@ -56,7 +56,7 @@ export const akacan: ProjectConfig = {
     },
     {
       id: 'management',
-      title: { en: 'Site management', tr: 'Site yönetimi' },
+      title: { en: 'On-site management', tr: 'Site yönetimi' },
       text: { en: 'With cleaning and technical staff.', tr: 'Temizlik ve teknik personelle.' },
     },
   ],

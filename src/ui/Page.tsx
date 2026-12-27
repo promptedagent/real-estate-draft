@@ -11,6 +11,7 @@ import { Mark } from './Wordmark.tsx';
 function Hero() {
   const { t } = useTexts();
   const webgl = useApp((s) => s.webgl);
+  const broken = useApp((s) => s.broken);
   const { explore, enterTour } = useApp.getState();
   return (
     <section className="hero" id="top" data-scene={project.scenes.hero} data-scene-narrow={project.scenes.heroNarrow}>
@@ -30,9 +31,18 @@ function Hero() {
             </div>
           </>
         ) : (
-          <p className="lede">
-            {t.fallback.title}. {t.fallback.text}
-          </p>
+          <>
+            <p className="lede">
+              {broken ? t.fallback.brokenTitle : t.fallback.title}. {broken ? t.fallback.broken : t.fallback.text}
+            </p>
+            {broken && (
+              <div className="actions">
+                <button type="button" className="button" onClick={() => location.reload()}>
+                  {t.fallback.reload}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
       <p className="hero__note">{t.hero.note}</p>
@@ -107,7 +117,10 @@ function Apartment() {
     <section className="solid apartment" id="apartment">
       <header>
         <h2>{t.apartment.title(tour.unit, tour.level)}</h2>
-        <p className="lede">{t.apartment.lede}</p>
+        <p className="lede">
+          {t.apartment.lede}
+          {webgl && ` ${t.apartment.pick}`}
+        </p>
       </header>
       <div className="planner" data-position={position}>
         <PlanDrawing position={position} />
@@ -170,7 +183,7 @@ function Grounds() {
       <div className="open" data-stage="" />
       <div className="split__panel">
         <h2>{t.grounds.title}</h2>
-        <p className="lede">{t.grounds.lede}</p>
+        {webgl && <p className="lede">{t.grounds.lede}</p>}
         <ul className="amenities">
           {project.amenities.map(({ id, title, text, camera }) => (
             <li key={id}>
