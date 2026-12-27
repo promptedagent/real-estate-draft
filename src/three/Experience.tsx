@@ -48,15 +48,19 @@ function drawAll(gl: WebGLRenderer, scene: Scene, camera: Camera): void {
   for (const o of culled) o.frustumCulled = true;
 }
 
-/** Compiles all shaders before the scene is shown, so the first frames do not stutter. */
+/** Compiles all shaders side by side before the scene is shown. Until then the scene is hidden. */
 function Ready() {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     let alive = true;
-    void gl
-      .compileAsync(scene, camera)
+    // Only the lights of a visible scene count.
+    scene.visible = true;
+    const compiled = gl.compileAsync(scene, camera);
+    scene.visible = false;
+    void compiled
       .catch(() => undefined)
       .then(() => {
+        scene.visible = true;
         if (!alive) return;
         drawAll(gl, scene, camera);
         useApp.getState().set({ ready: true, progress: 1 });
@@ -88,7 +92,9 @@ export default function Experience() {
       shadows={{ type: PCFShadowMap, autoUpdate: false }}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping, toneMappingExposure: 0.78 }}
       camera={{ fov: 30, near: 1, far: 5000 }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, scene }) => {
+        // A frame drawn too early would wait for one shader after the other and freeze the page for seconds.
+        scene.visible = false;
         // Reading shader logs blocks the page while programs compile.
         gl.debug.checkShaderErrors = import.meta.env.DEV;
         gl.domElement.addEventListener('webglcontextlost', () => useApp.getState().set({ lost: true }));
