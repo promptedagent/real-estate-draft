@@ -1,12 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-view="home" data-time="day" data-intro="loading">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Akacan</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Akacan Premium, an interactive 3D demonstration</title>
+    <meta name="description" content="Turn the Akacan Premium building in 3D, open any floor and walk through a furnished apartment. A demonstration by Prompted Agency with sample data." />
+    <!-- A speculative demonstration: keep it out of search results. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f7f4ee" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Akacan Premium, an interactive 3D demonstration" />
+    <meta property="og:description" content="Turn the building, open any floor and walk through a furnished apartment. Sample data." />
+    <meta property="og:image" content="/poster.webp" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
-  <body style="margin:0">
+  <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Akacan Premium</h1>
+      <p>This interactive 3D demonstration by Prompted Agency needs JavaScript. It is not an official website of the development.</p>
+      <p lang="tr">Prompted Agency tarafından hazırlanan bu etkileşimli 3D gösterim JavaScript gerektirir. Projenin resmî sitesi değildir.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -165,7 +165,7 @@ export function airConditioner(k: Kit, x: number, y: number): void {
 }
 
 function rug(k: Kit): void {
-  const [x0, z0, x1, z1] = [1.62, -3.42, 4.32, -0.98];
+  const [x0, z0, x1, z1] = [1.92, -3.3, 4.62, -0.86];
   const b = k.use('rug', { ...F.plain, rough: 1 });
   b.rect([x0, 0.01, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], { uv: [0, 0, 1, 1] });
   const edge = k.use('fabric', { ...F.cream, tint: [0.36, 0.33, 0.28] });
@@ -336,8 +336,8 @@ function loggia(k: Kit): void {
 
 export function living(k: Kit): void {
   k.at(5.05, 0, -2.1, -90, () => sofa(k));
-  k.frame.at(2.72, 0.008, -1.87, 0, () => coffeeTable(k));
-  k.at(1.4, 0, -0.88, 138, () => tubChair(k));
+  k.frame.at(3.14, 0.008, -1.72, 0, () => coffeeTable(k));
+  k.at(1.2, 0, -0.84, 138, () => tubChair(k));
   k.at(0.002, 0, -2.15, 90, () => media(k));
   rug(k);
   dining(k);

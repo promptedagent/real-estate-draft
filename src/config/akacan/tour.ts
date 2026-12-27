@@ -8,7 +8,7 @@ export const cornerTour: TourConfig = {
   building: 'a',
   level: 3,
   eyeHeight: 1.6,
-  spawn: { position: [3.2, -0.62], heading: 12 },
+  spawn: { position: [2.72, -0.62], heading: 17 },
   // Figures from a published advertisement for a similar apartment in Block B. They are
   // shown as sample content only; the advertiser's phone number is deliberately left out.
   listing: {

@@ -93,7 +93,7 @@ export interface House {
 }
 
 /** Keeps the camera orbit, the street and the second block clear. */
-const CLEAR = 150;
+const CLEAR = 185;
 
 export function townHouses(): House[] {
   const rand = random(31);

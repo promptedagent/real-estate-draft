@@ -5,10 +5,10 @@ import { project, tour } from '../config/index.ts';
 import { useApp, type AppState } from '../state/store.ts';
 import { approach, clamp } from './camera/orbit.ts';
 import { BUILDING_BOX, floorOrbit, insetsFor, presetOrbit } from './camera/framing.ts';
-import { rig } from './camera/rig.ts';
+import { reducedMotion, rig } from './camera/rig.ts';
 import { planState } from './exterior/FloorPlan.tsx';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
-import { rest, updateWalk } from './interior/controls.ts';
+import { goToRoom, rest, updateWalk } from './interior/controls.ts';
 import { ENTRY, standAt } from './interior/place.ts';
 import { labels } from './labels.ts';
 import { highlight, reveal, showApartment } from './reveal.ts';
@@ -24,9 +24,28 @@ const later = (ms: number, fn: () => void) => {
 const arrive = () => useApp.getState().set({ moving: false });
 const depart = () => useApp.getState().set({ moving: true });
 
+let openingScene = '';
+
+/** First flight: down from above the site to the view behind the headline. */
+function openScene(s: AppState): void {
+  openingScene = s.scene;
+  const insets = insetsFor('home', rig.size, { scene: s.scene });
+  const target = presetOrbit(s.scene, rig.size, insets);
+  const done = () => useApp.getState().set({ introDone: true });
+  rig.setInsets(insets, true);
+  rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
+  if (s.skipIntro || reducedMotion()) {
+    rig.cut(target);
+    done();
+    return;
+  }
+  rig.cut({ azimuth: target.azimuth + 0.95, elevation: 0.4, distance: 178, x: 0, y: 14, z: -6, fov: 30 });
+  rig.orbitTo(target, 3.8, done, 'power3.inOut');
+}
+
 function toBuilding(s: AppState, from: AppState['view']): void {
   const view = s.view === 'home' ? 'home' : 'explore';
-  const insets = insetsFor(view, rig.size);
+  const insets = insetsFor(view, rig.size, { scene: s.scene });
   const target = presetOrbit(view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
   rig.setInsets(insets);
   rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
@@ -80,21 +99,36 @@ function toTour(s: AppState): void {
   const camera = rig.camera!;
   const near = camera.position.distanceTo(ENTRY.points[0]) < 24;
   rig.glideTo(ENTRY.points, ENTRY.looks, standAt(position, heading, aspect), near ? 4.2 : 5.4, () => {
-    arrive();
-    useApp.getState().set({ room: 'living' });
+    const { startRoom } = useApp.getState();
+    useApp.getState().set({ moving: false, room: 'living', startRoom: null });
+    if (startRoom) goToRoom(startRoom);
   });
 }
 
+function enter(s: AppState, from: AppState['view']): void {
+  if (s.view === 'tour') toTour(s);
+  else if (s.view === 'floor') toFloor(s);
+  else toBuilding(s, from);
+}
+
 function react(s: AppState, p: AppState): void {
+  if (s.ready && !p.ready) return openScene(s);
+  if (!s.introDone) {
+    if (s.skipIntro && !p.skipIntro && s.ready) rig.finish();
+    return;
+  }
+  if (!p.introDone) {
+    // Whatever was chosen during the opening flight happens now.
+    if (s.view !== 'home' || s.scene !== openingScene) enter(s, 'home');
+    return;
+  }
   if (s.night !== p.night) stage.invalidate();
   if (s.view !== p.view) {
     if (p.view === 'tour') {
       rest();
       if (document.pointerLockElement) document.exitPointerLock();
     }
-    if (s.view === 'tour') toTour(s);
-    else if (s.view === 'floor') toFloor(s);
-    else toBuilding(s, p.view);
+    enter(s, p.view);
     return;
   }
   if (s.view === 'tour' && s.apartmentReady && !p.apartmentReady) return toTour(s);
@@ -137,7 +171,7 @@ export function Director() {
     } else if (s.view === 'floor') {
       toFloor(s, true);
     } else {
-      const insets = insetsFor(s.view, rig.size);
+      const insets = insetsFor(s.view, rig.size, { scene: s.scene });
       const orbit = presetOrbit(s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
       rig.setInsets(insets, true);
       rig.setLimits({ distance: [24, Math.max(132, orbit.distance * 1.15)] });
@@ -162,6 +196,14 @@ export function Director() {
       busy = true;
     }
 
+    // Trees step aside for the view from outside, but belong to the view from the rooms.
+    const clearing = rig.mode === 'orbit' ? 1 : 0;
+    if (stage.clearing.value !== clearing) {
+      const next = approach(stage.clearing.value, clearing, 3, step);
+      stage.clearing.value = Math.abs(next - clearing) < 0.004 ? clearing : next;
+      busy = true;
+    }
+
     // The second block dissolves while it stands between the camera and the main one.
     const eye = rig.camera!.position;
     const dx = NEIGHBOUR.x - eye.x;
@@ -179,9 +221,9 @@ export function Director() {
       busy = true;
     }
 
-    for (const { element, point: at } of labels.values()) {
-      point.copy(at).project(rig.camera!);
-      const hidden = point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1;
+    for (const { element, point: at, visible } of labels.values()) {
+      point.set(at.x, at.y, at.z).project(rig.camera!);
+      const hidden = (visible && !visible(eye)) || point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1;
       element.style.transform = `translate(-50%, -50%) translate(${(((point.x + 1) / 2) * rig.size.width).toFixed(1)}px, ${(((1 - point.y) / 2) * rig.size.height).toFixed(1)}px)`;
       element.style.visibility = hidden ? 'hidden' : 'visible';
     }

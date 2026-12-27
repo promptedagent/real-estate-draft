@@ -20,6 +20,8 @@ export interface AppState {
   progress: number;
   ready: boolean;
   introDone: boolean;
+  /** The visitor does not want to wait for the opening flight. */
+  skipIntro: boolean;
   webgl: boolean;
   quality: Quality;
   level: number | null;
@@ -32,6 +34,10 @@ export interface AppState {
   /** Bumped to replay a preset that is already active. */
   presetRun: number;
   room: string | null;
+  /** Room in which the next tour starts. */
+  startRoom: string | null;
+  /** The visitor has turned the building, so the hint can go. */
+  turned: boolean;
   contactUnit: string | null;
   /** The detailed apartment is built and on screen when needed. */
   apartmentReady: boolean;
@@ -47,7 +53,8 @@ export interface AppState {
   openFloor: (level: number, unit?: string | null) => void;
   closeFloor: () => void;
   selectUnit: (id: string | null) => void;
-  enterTour: () => void;
+  enterTour: (room?: string) => void;
+  askAbout: (unit: string | null) => void;
   leaveTour: () => void;
   flyTo: (preset: string) => void;
   set: (patch: Partial<AppState>) => void;
@@ -74,6 +81,7 @@ export const useApp = create<AppState>((set, get) => ({
   progress: 0,
   ready: false,
   introDone: false,
+  skipIntro: false,
   webgl: true,
   quality: 'high',
   level: null,
@@ -81,9 +89,11 @@ export const useApp = create<AppState>((set, get) => ({
   unit: null,
   hoverUnit: null,
   preset: project.cameras[0].id,
-  scene: project.cameras[0].id,
+  scene: project.scenes.hero,
   presetRun: 0,
   room: null,
+  startRoom: null,
+  turned: false,
   contactUnit: null,
   apartmentReady: false,
   mouseLook: false,
@@ -99,18 +109,29 @@ export const useApp = create<AppState>((set, get) => ({
   },
   toggleNight: () => set({ night: !get().night }),
   goHome: () => set({ view: 'home', level: null, unit: null, hoverLevel: null, hoverUnit: null, room: null }),
-  explore: (preset) => set({ view: 'explore', level: null, unit: null, hoverUnit: null, room: null, preset: preset ?? project.cameras[0].id }),
+  explore: (preset) => {
+    // Without the model there is nothing to explore; the page itself lists the floors.
+    if (!get().webgl) return get().goHome();
+    set({ view: 'explore', level: null, unit: null, hoverUnit: null, room: null, preset: preset ?? project.cameras[0].id });
+  },
   openFloor: (level, unit = null) => {
     if (!floorByLevel(level)) return;
     set({ view: 'floor', level, unit, hoverLevel: null, hoverUnit: null });
   },
-  closeFloor: () => set({ view: 'explore', level: null, unit: null, hoverUnit: null }),
+  closeFloor: () => (get().webgl ? set({ view: 'explore', level: null, unit: null, hoverUnit: null }) : get().goHome()),
   selectUnit: (id) => {
     if (id === null) return set({ unit: null });
     const level = levelOfUnit(id);
     if (level !== undefined) set({ view: 'floor', level, unit: id, hoverUnit: null });
   },
-  enterTour: () => set({ view: 'tour', level: tour.level, unit: tour.unit, hoverLevel: null, hoverUnit: null, room: null }),
+  enterTour: (room) => {
+    if (!get().webgl) return get().selectUnit(tour.unit);
+    set({ view: 'tour', level: tour.level, unit: tour.unit, hoverLevel: null, hoverUnit: null, room: null, startRoom: room ?? null });
+  },
+  askAbout: (unit) => {
+    get().goHome();
+    set({ contactUnit: unit });
+  },
   leaveTour: () => set({ view: 'explore', level: null, unit: null, room: null, preset: project.cameras[0].id }),
   flyTo: (preset) => set({ preset, presetRun: get().presetRun + 1 }),
   set: (patch) => set(patch),

@@ -21,7 +21,7 @@ export const BUILDING_BOX: Bounds = {
   max: [first.slabX1, massing.height + 1.1, massing.balcony],
 };
 
-export function insetsFor(view: 'home' | 'explore' | 'floor' | 'tour', size: Size, options: { unit?: boolean } = {}): Insets {
+export function insetsFor(view: 'home' | 'explore' | 'floor' | 'tour', size: Size, options: { unit?: boolean; scene?: string } = {}): Insets {
   const { width, height } = size;
   if (view === 'tour') return NO_INSETS;
   if (isCompact(size)) {
@@ -29,7 +29,11 @@ export function insetsFor(view: 'home' | 'explore' | 'floor' | 'tour', size: Siz
     if (view === 'floor') return { left: 0, right: 0, top: 72, bottom: height * (options.unit ? 0.5 : 0.42) };
     return { left: 0, right: 0, top: 72, bottom: 168 };
   }
-  if (view === 'home') return { left: clamp(width * 0.4, 380, 640), right: 0, top: 40, bottom: 0 };
+  if (view === 'home') {
+    const column = clamp(width * 0.4, 380, 640) + Math.max(0, (width - 1600) / 2);
+    const right = presetById(options.scene ?? '').textRight ?? false;
+    return { left: right ? 0 : column, right: right ? column : 0, top: 84, bottom: 0 };
+  }
   if (view === 'floor') return { left: 0, right: 420, top: 72, bottom: 24 };
   return { left: 148, right: 24, top: 72, bottom: 84 };
 }

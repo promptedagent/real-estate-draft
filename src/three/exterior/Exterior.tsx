@@ -16,7 +16,7 @@ export function Exterior() {
   const shade = useMemo(() => ({ main: null, neighbour: null }), []);
   return (
     <>
-      <Surroundings foliage={materials.foliage} />
+      <Surroundings foliage={materials.countryFoliage} />
       <Site site={site} materials={materials} shade={null} />
       <Building assets={assets} shade={shade} />
     </>

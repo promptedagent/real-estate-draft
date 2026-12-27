@@ -39,6 +39,8 @@ export const stage = {
   floors: floorState(),
   /** The block next to it, which dissolves when it stands in the way. */
   neighbour: floorState(),
+  /** 1 while trees in front of the building give way to the view from outside. */
+  clearing: { value: 1 },
   /** Set when something that casts a shadow has moved. */
   shadowsDirty: true,
   /** Asks for one more frame. Replaced once the canvas exists. */

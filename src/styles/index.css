@@ -1,0 +1,6 @@
+/* Hallmark · v2.0.0 · theme: custom · idea: "the page is the building: every row is a storey you can open" · vibe: "morning light, white walls, dark slabs" · genre: editorial · paper: warm ivory · accent: lit-window champagne · faces: Tenor Sans, Hanken Grotesk · hero: street-level view up the facade, headline on the open sky · nav: wordmark, four anchors, tools · footer: mark, disclaimer, credit · job: visit · posture: light/humanist-sans/warm */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 · weakest: H, the listing competed with the plan; the price is now the only large figure beside it */
+@import './tokens.css';
+@import './base.css';
+@import './page.css';
+@import './overlay.css';

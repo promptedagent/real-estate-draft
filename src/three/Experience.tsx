@@ -72,6 +72,10 @@ export default function Experience() {
       shadows={{ type: PCFShadowMap, autoUpdate: false }}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping, toneMappingExposure: 0.78 }}
       camera={{ fov: 30, near: 1, far: 5000 }}
+      onCreated={({ gl }) => {
+        // Reading shader logs blocks the page while programs compile.
+        gl.debug.checkShaderErrors = import.meta.env.DEV;
+      }}
     >
       <Director />
       <Atmosphere />

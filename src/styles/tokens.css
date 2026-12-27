@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light;
+  --color-paper: oklch(0.968 0.008 85);
+  --color-paper-2: oklch(0.932 0.012 82);
+  --color-paper-3: oklch(0.885 0.016 80);
+  --color-ink: oklch(0.255 0.008 65);
+  --color-ink-2: oklch(0.43 0.012 68);
+  --color-rule: oklch(0.83 0.014 80);
+  --color-line: oklch(0.6 0.014 75);
+  --color-bronze: oklch(0.5 0.075 65);
+  --color-focus: oklch(0.5 0.075 65);
+  --color-error: oklch(0.47 0.14 30);
+  --color-lit: oklch(0.79 0.105 78);
+  --color-held: oklch(0.69 0.035 155);
+  --color-sold: oklch(0.8 0.012 80);
+  --color-slab: oklch(0.33 0.007 65);
+  --color-wall: oklch(0.905 0.012 82);
+  --color-glass: oklch(0.74 0.025 215);
+  --color-air: oklch(0.86 0.025 235);
+  --color-shade: oklch(0.255 0.008 65 / 0.16);
+
+  --font-display: 'Tenor Sans', 'Gill Sans Nova', 'Gill Sans', Optima, sans-serif;
+  --font-body: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
+
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.125rem;
+  --text-h2: clamp(2.125rem, 1.35rem + 2.5vw, 3.5rem);
+  --text-h1: clamp(2.75rem, 0.9rem + 5.1vw, 5.75rem);
+
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: clamp(5rem, 3rem + 6vw, 8.5rem);
+
+  --gutter: clamp(1.25rem, 4.5vw, 4.5rem);
+  --measure: 34rem;
+  --bar: 4.5rem;
+  --panel: 26.25rem;
+  --radius: 2px;
+
+  --dur-short: 160ms;
+  --dur-long: 700ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --z-page: 1;
+  --z-pins: 2;
+  --z-overlay: 3;
+  --z-panel: 4;
+  --z-bar: 5;
+  --z-intro: 6;
+}
+
+[data-time='night'] {
+  color-scheme: dark;
+  --color-paper: oklch(0.235 0.009 65);
+  --color-paper-2: oklch(0.275 0.01 65);
+  --color-paper-3: oklch(0.33 0.012 68);
+  --color-ink: oklch(0.945 0.012 85);
+  --color-ink-2: oklch(0.79 0.014 82);
+  --color-rule: oklch(0.38 0.012 70);
+  --color-line: oklch(0.58 0.014 75);
+  --color-bronze: oklch(0.8 0.085 78);
+  --color-focus: oklch(0.82 0.095 78);
+  --color-error: oklch(0.77 0.115 35);
+  --color-lit: oklch(0.85 0.115 82);
+  --color-held: oklch(0.6 0.04 155);
+  --color-sold: oklch(0.42 0.012 70);
+  --color-slab: oklch(0.6 0.012 75);
+  --color-wall: oklch(0.31 0.012 68);
+  --color-glass: oklch(0.6 0.03 225);
+  --color-air: oklch(0.3 0.035 290);
+  --color-shade: oklch(0 0 0 / 0.4);
+}

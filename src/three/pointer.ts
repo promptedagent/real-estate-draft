@@ -88,6 +88,7 @@ export function attachPointer(): () => void {
     travelled += Math.hypot(dx, dy);
     if (travelled < 4) return;
     document.documentElement.classList.add('dragging');
+    if (!useApp.getState().turned) useApp.getState().set({ turned: true });
     const turn = event.pointerType === 'touch' ? 0.0075 : 0.0052;
     const { view } = useApp.getState();
     // On the page a vertical swipe scrolls, so only sideways drags turn the building.
@@ -137,7 +138,9 @@ export function attachPointer(): () => void {
     act[event.key]();
   };
 
-  const leave = () => {
+  const leave = (event: PointerEvent) => {
+    // A lifted finger also leaves, but the floor it marked stays marked.
+    if (event.pointerType === 'touch') return;
     const s = useApp.getState();
     if (s.hoverLevel !== null || s.hoverUnit !== null) s.set({ hoverLevel: null, hoverUnit: null });
   };

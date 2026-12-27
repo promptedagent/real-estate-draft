@@ -138,6 +138,13 @@ export interface UnitArea {
   rects: readonly (readonly [number, number, number, number])[];
 }
 
+/** Middle of the largest rectangle, where the label of an apartment sits. */
+export function anchorOf(rects: UnitArea['rects']): readonly [number, number] {
+  const size = (r: UnitArea['rects'][number]) => (r[2] - r[0]) * (r[3] - r[1]);
+  const big = rects.reduce((best, r) => (size(r) > size(best) ? r : best));
+  return [(big[0] + big[2]) / 2, (big[1] + big[3]) / 2];
+}
+
 /** Plan rectangles for every apartment of one floor. */
 export function unitAreas(building: BuildingConfig, m: Massing, floor: FloorConfig): UnitArea[] {
   const wall = 0.25;

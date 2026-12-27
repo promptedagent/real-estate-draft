@@ -82,8 +82,8 @@ export const WALLS: readonly Wall[] = [
 export const OBSTACLES: Readonly<Record<string, Rect>> = {
   sofa: [4.1, -3.45, 5.05, -0.75],
   chaise: [3.1, -3.45, 4.1, -2.6],
-  coffeeTable: [2.38, -2.21, 3.06, -1.53],
-  tubChair: [1.02, -1.26, 1.78, -0.5],
+  coffeeTable: [2.8, -2.06, 3.48, -1.38],
+  tubChair: [0.82, -1.22, 1.58, -0.46],
   media: [0, -3, 0.44, -1.3],
   dining: [2.2, -5.25, 2.95, -4.15],
   diningChairs: [2.95, -5.1, 3.3, -4.3],

@@ -112,6 +112,17 @@ export interface CameraPreset {
   fov?: number;
   /** Only used by links on the page, not offered in the explorer. */
   hidden?: boolean;
+  /** The page column stands on the right in this view instead of on the left. */
+  textRight?: boolean;
+}
+
+/** Camera presets behind the open parts of the page. */
+export interface PageScenes {
+  hero: string;
+  /** Replaces the hero on narrow windows. */
+  heroNarrow: string;
+  floors: string;
+  grounds: string;
 }
 
 export interface RoomConfig {
@@ -196,6 +207,7 @@ export interface ProjectConfig {
   mainBuilding: string;
   tours: readonly TourConfig[];
   cameras: readonly CameraPreset[];
+  scenes: PageScenes;
   amenities: readonly AmenityConfig[];
   /** Surroundings listed below the amenities. */
   nearby: readonly PlaceConfig[];

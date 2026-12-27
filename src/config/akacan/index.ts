@@ -23,10 +23,12 @@ export const akacan: ProjectConfig = {
     { id: 'front', label: { en: 'Front', tr: 'Ön cephe' }, azimuth: 0, elevation: 9, distance: 96, target: [0, 17, 0] },
     { id: 'courtyard', label: { en: 'Pool side', tr: 'Havuz tarafı' }, azimuth: 78, elevation: 12, distance: 92, target: [8, 12, -9] },
     { id: 'above', label: { en: 'From above', tr: 'Yukarıdan' }, azimuth: 42, elevation: 38, distance: 104, target: [0, 13, -6] },
-    { id: 'pool', label: { en: 'Pool', tr: 'Havuz' }, azimuth: 38, elevation: 19, distance: 38, target: [43, 1.5, -18], fov: 40, hidden: true },
-    { id: 'gate', label: { en: 'Gate', tr: 'Giriş' }, azimuth: -16, elevation: 5, distance: 30, target: [6, 4, 17], fov: 40, hidden: true },
-    { id: 'ground', label: { en: 'Ground floor', tr: 'Zemin kat' }, azimuth: 24, elevation: 5, distance: 24, target: [6, 3.4, 0], fov: 40, hidden: true },
+    { id: 'arrival', label: { en: 'Arrival', tr: 'Varış' }, azimuth: 21, elevation: -6.4, distance: 104, target: [2, 17.5, -6], hidden: true },
+    { id: 'pool', label: { en: 'Pool', tr: 'Havuz' }, azimuth: 38, elevation: 19, distance: 38, target: [43, 1.5, -18], fov: 40, hidden: true, textRight: true },
+    { id: 'gate', label: { en: 'Gate', tr: 'Giriş' }, azimuth: -16, elevation: 5, distance: 30, target: [6, 4, 17], fov: 40, hidden: true, textRight: true },
+    { id: 'ground', label: { en: 'Ground floor', tr: 'Zemin kat' }, azimuth: 58, elevation: 7, distance: 17, target: [15, 2.6, 1], fov: 46, hidden: true, textRight: true },
   ],
+  scenes: { hero: 'arrival', heroNarrow: 'corner', floors: 'corner', grounds: 'pool' },
   // Services and distances come from the same published advertisement as the sample price.
   amenities: [
     {

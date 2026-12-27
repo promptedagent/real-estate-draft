@@ -17,7 +17,7 @@ import {
 import { random } from '../geometry/MeshBuilder.ts';
 import { REFLECTION_GLSL } from '../materials/atmosphere.ts';
 import { patchMaterial } from '../materials/patch.ts';
-import { WATER_GLSL } from '../materials/site.ts';
+import { CLEARING_GLSL, WATER_GLSL } from '../materials/site.ts';
 import { stage, sunDirection } from '../stage.ts';
 import { plantGeometry } from './plants.ts';
 import { buildLand, countryTrees, SEA_LEVEL, townHouses } from './world.ts';
@@ -110,24 +110,28 @@ const shadeMaterial = () =>
     polygonOffset: true,
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
-    uniforms: { uNight: stage.night },
+    uniforms: { uNight: stage.night, uClearing: stage.clearing },
     vertexShader: /* glsl */ `
+      ${CLEARING_GLSL}
       varying vec2 vUv2;
       varying float vFar;
+      varying float vStay;
       void main() {
         vUv2 = uv * 2.0 - 1.0;
         vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
         vFar = -p.z;
+        vStay = 1.0 - inTheWay((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
       uniform float uNight;
       varying vec2 vUv2;
       varying float vFar;
+      varying float vStay;
       void main() {
         vec2 q = abs(vUv2);
         float shape = (1.0 - smoothstep(0.55, 1.0, q.x)) * (1.0 - smoothstep(0.55, 1.0, q.y));
-        gl_FragColor = vec4(0.035, 0.045, 0.06, shape * 0.5 * (1.0 - 0.75 * uNight) * exp(-vFar * 0.0011));
+        gl_FragColor = vec4(0.035, 0.045, 0.06, shape * 0.5 * (1.0 - 0.75 * uNight) * exp(-vFar * 0.0011) * vStay);
       }`,
   });
 

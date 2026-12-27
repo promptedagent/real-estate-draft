@@ -1,0 +1,378 @@
+import type { FeatureKey, LayoutType, UnitStatus } from '../config/types.ts';
+
+// Every sentence of the interface. Texts about the development itself live in the config.
+// `tr` is typed after `en`, so a missing translation does not compile.
+
+const en = {
+  title: (name: string) => `${name}, an interactive 3D demonstration`,
+  description: (name: string) => `Turn the ${name} building in 3D, open any floor and walk through a furnished apartment. A demonstration by Prompted Agency with sample data.`,
+
+  intro: {
+    loading: 'Building the model',
+    skip: 'Skip intro',
+  },
+
+  nav: {
+    label: 'Page',
+    floors: 'Floors',
+    apartment: 'Apartment',
+    grounds: 'Surroundings',
+    viewing: 'Viewing',
+    top: 'Back to the start',
+    skipToContent: 'Skip to the content',
+  },
+
+  tools: {
+    night: 'Night',
+    day: 'Day',
+    toNight: 'Show the building at night',
+    toDay: 'Show the building by day',
+    language: 'Language',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Leave full screen',
+  },
+
+  hero: {
+    title: 'Open any floor and walk in.',
+    lede: 'Turn the building, lift out a floor, then tour the apartment.',
+    explore: 'Explore the building',
+    tour: 'Go straight to the apartment',
+    note: 'A design demonstration, not the developer’s website.',
+  },
+
+  floors: {
+    title: (count: number) => `${count} floors, each one opens`,
+    lede: 'Every window here is a home. The lit ones are still available.',
+    note: 'Availability is sample data.',
+    floor: (level: number) => `Floor ${level}`,
+    open: (level: number) => `Open floor ${level}`,
+    count: (free: number, total: number) => `${free} of ${total} available`,
+    short: (free: number) => (free === 0 ? 'none' : `${free} left`),
+    ground: 'Entrance and gym',
+    tour: 'Virtual tour',
+    list: 'Floors of the building',
+  },
+
+  status: { available: 'Available', reserved: 'Reserved', sold: 'Sold' } satisfies Record<UnitStatus, string>,
+
+  layout: { '1+1': '1 bedroom', '2+1': '2 bedrooms', '3+1': '3 bedrooms' } satisfies Record<LayoutType, string>,
+
+  features: {
+    cornerLoggia: 'Corner loggia',
+    loggia: 'Loggia',
+    frontBalcony: 'Balcony to the street',
+    rearBalcony: 'Balcony to the hills',
+    terrace: 'Terrace',
+    pergola: 'Terrace with pergola',
+    openKitchen: 'Open kitchen',
+    wardrobes: 'Built-in wardrobes',
+    dualAspect: 'Windows on two sides',
+    tallCeiling: 'Tall ceiling',
+    laundry: 'Laundry niche',
+  } satisfies Record<FeatureKey, string>,
+
+  apartment: {
+    title: (unit: string, level: number) => `${unit} takes the corner of floor ${level}`,
+    lede: 'Two bedrooms and a loggia around one open living room. Pick a room to start there.',
+    start: 'Start virtual tour',
+    startIn: (room: string) => `Start the tour in: ${room}`,
+    plan: (unit: string) => `Floor plan of ${unit}`,
+    area: 'Area',
+    approx: (value: string) => `about ${value}`,
+    bedrooms: 'Bedrooms',
+    bathrooms: 'Bathrooms',
+    status: 'Status',
+    listing: 'Sample listing',
+    price: 'Price',
+    rent: 'Monthly rent',
+    home: 'Advertised home',
+    homeValue: (block: string, floor: number) => `${block}, floor ${floor}`,
+    location: 'Location',
+    furnishing: 'Furnishing',
+    furnished: 'Fully furnished',
+    unfurnished: 'Unfurnished',
+    listingNote: 'Figures from a published advertisement for a similar apartment in Block B. The model follows Block A. Nothing here is an offer.',
+  },
+
+  grounds: {
+    title: 'A pool on the sunny side',
+    lede: 'Pick a place to see it in the model.',
+    nearby: 'Close by',
+    note: 'Services and distances as stated in the advertisement.',
+  },
+
+  viewing: {
+    title: 'Ask for a viewing',
+    lede: 'This is how a request would reach the sales office. In the demonstration it stays in your browser.',
+    name: 'Name',
+    reach: 'Phone or email',
+    unit: 'Apartment',
+    anyUnit: 'Not decided yet',
+    message: 'Message (optional)',
+    send: 'Send request',
+    sending: 'Sending',
+    nameError: 'Write your name, so the office knows who to ask for.',
+    reachError: 'Write an email like name@example.com or a phone number with at least 7 digits.',
+    demoTitle: 'Checked, but not sent',
+    demo: 'This is a demonstration, so no request was made and nothing was stored. On the live site it would now reach the sales office.',
+    sentTitle: 'Request sent',
+    sent: 'The sales office has your request and will get back to you.',
+    failed: 'That did not go through. Please try again in a minute.',
+    again: 'Write another request',
+    whatsapp: 'Or write on WhatsApp',
+    whatsappText: 'Opens a chat with the apartment number already filled in.',
+    whatsappOpen: 'Open WhatsApp',
+    whatsappDemo: 'No number is connected in this demonstration, so nothing opens.',
+    whatsappMessage: (unit: string, name: string) => `Hello, I would like to view ${unit} in ${name}.`,
+  },
+
+  footer: {
+    by: 'Designed by',
+    about: 'An independent demonstration, not an official website of the development.',
+    limits: 'The street side follows a photograph. The other sides, the plans, prices and availability are illustrative.',
+  },
+
+  explorer: {
+    label: 'Building explorer',
+    stage: 'The building in 3D. Arrow keys turn it, plus and minus zoom.',
+    back: 'Back to the page',
+    backShort: 'Page',
+    hintMouse: 'Drag to turn, scroll to zoom, click a floor to open it.',
+    hintTouch: 'Drag to turn, pinch to zoom, tap a floor.',
+    views: 'Camera views',
+    zoomIn: 'Closer',
+    zoomOut: 'Further away',
+    reset: 'Reset view',
+    tourPin: (unit: string) => `${unit}, virtual tour`,
+  },
+
+  floor: {
+    back: 'Back to the building',
+    backShort: 'Building',
+    up: 'One floor up',
+    down: 'One floor down',
+    homes: 'Homes on this floor',
+    all: 'All homes on this floor',
+    note: 'Areas, plans and availability are sample data.',
+    ask: 'Ask about this home',
+    only: (unit: string) => `Only ${unit} can be walked through in this demonstration.`,
+    goTo: (unit: string) => `Go to ${unit}`,
+    features: 'What it has',
+    unit: (id: string) => `Apartment ${id}`,
+  },
+
+  tour: {
+    label: 'Virtual tour',
+    stage: 'The apartment from inside. W, A, S and D or the arrow keys walk, dragging looks around.',
+    leave: 'Leave the apartment',
+    leaveShort: 'Leave',
+    preparing: 'Preparing the apartment',
+    skip: 'Skip the flight',
+    rooms: 'Rooms',
+    help: 'Controls',
+    closeHelp: 'Got it',
+    walk: 'Walk with these keys or the arrows',
+    look: 'Click the picture to look around with the mouse, or drag it',
+    release: 'Esc frees the mouse',
+    walkTouch: 'Use the ring on the left to walk',
+    lookTouch: 'Drag the picture to look around',
+    stick: 'Walk',
+    here: (room: string) => `You are here: ${room}`,
+  },
+
+  fallback: {
+    title: 'The 3D model cannot run here',
+    text: 'This browser has no WebGL 2. The floors, plans and details below still work.',
+    lost: 'The graphics card dropped the 3D model.',
+    reload: 'Load it again',
+  },
+};
+
+export type Copy = typeof en;
+
+const tr: Copy = {
+  title: (name) => `${name}, etkileşimli 3D gösterim`,
+  description: (name) => `${name} binasını 3D olarak çevirin, istediğiniz katı açın ve eşyalı bir dairenin içinde yürüyün. Prompted Agency tarafından örnek verilerle hazırlanmış bir gösterimdir.`,
+
+  intro: {
+    loading: 'Model hazırlanıyor',
+    skip: 'Girişi atla',
+  },
+
+  nav: {
+    label: 'Sayfa',
+    floors: 'Katlar',
+    apartment: 'Daire',
+    grounds: 'Çevre',
+    viewing: 'Randevu',
+    top: 'Başa dön',
+    skipToContent: 'İçeriğe geç',
+  },
+
+  tools: {
+    night: 'Gece',
+    day: 'Gündüz',
+    toNight: 'Binayı gece göster',
+    toDay: 'Binayı gündüz göster',
+    language: 'Dil',
+    fullscreen: 'Tam ekran',
+    exitFullscreen: 'Tam ekrandan çık',
+  },
+
+  hero: {
+    title: 'Bir kat açın, içeri girin.',
+    lede: 'Binayı çevirin, bir katı açın, sonra daireyi gezin.',
+    explore: 'Binayı keşfedin',
+    tour: 'Doğrudan daireye gidin',
+    note: 'Bir tasarım gösterimidir, geliştirici firmanın sitesi değildir.',
+  },
+
+  floors: {
+    title: (count) => `${count} kat, her biri açılıyor`,
+    lede: 'Buradaki her pencere bir daire. Işığı yananlar hâlâ müsait.',
+    note: 'Müsaitlik bilgisi örnek veridir.',
+    floor: (level) => `${level}. kat`,
+    open: (level) => `${level}. katı açın`,
+    count: (free, total) => `${total} daireden ${free} müsait`,
+    short: (free) => (free === 0 ? 'yok' : `${free} daire`),
+    ground: 'Giriş ve spor salonu',
+    tour: 'Sanal tur',
+    list: 'Binanın katları',
+  },
+
+  status: { available: 'Müsait', reserved: 'Rezerve', sold: 'Satıldı' },
+
+  layout: { '1+1': '1 yatak odası', '2+1': '2 yatak odası', '3+1': '3 yatak odası' },
+
+  features: {
+    cornerLoggia: 'Köşe balkon',
+    loggia: 'Gömme balkon',
+    frontBalcony: 'Sokağa bakan balkon',
+    rearBalcony: 'Tepelere bakan balkon',
+    terrace: 'Teras',
+    pergola: 'Pergolalı teras',
+    openKitchen: 'Açık mutfak',
+    wardrobes: 'Gömme dolaplar',
+    dualAspect: 'İki cephede pencere',
+    tallCeiling: 'Yüksek tavan',
+    laundry: 'Çamaşır nişi',
+  },
+
+  apartment: {
+    title: (unit, level) => `${unit}, ${level}. katın köşesinde`,
+    lede: 'Açık bir oturma odasının çevresinde iki yatak odası ve bir balkon. Başlamak istediğiniz odayı seçin.',
+    start: 'Sanal turu başlatın',
+    startIn: (room) => `Tura buradan başlayın: ${room}`,
+    plan: (unit) => `${unit} kat planı`,
+    area: 'Alan',
+    approx: (value) => `yaklaşık ${value}`,
+    bedrooms: 'Yatak odası',
+    bathrooms: 'Banyo',
+    status: 'Durum',
+    listing: 'Örnek ilan',
+    price: 'Fiyat',
+    rent: 'Aylık kira',
+    home: 'İlandaki daire',
+    homeValue: (block, floor) => `${block}, ${floor}. kat`,
+    location: 'Konum',
+    furnishing: 'Eşya',
+    furnished: 'Tam eşyalı',
+    unfurnished: 'Eşyasız',
+    listingNote: 'Rakamlar, B Blok’taki benzer bir dairenin yayımlanmış ilanından alındı. Model A Blok’a göre hazırlandı. Buradaki bilgiler satış teklifi değildir.',
+  },
+
+  grounds: {
+    title: 'Güneşli tarafta bir havuz',
+    lede: 'Modelde görmek için bir yer seçin.',
+    nearby: 'Yakın çevre',
+    note: 'Hizmetler ve mesafeler ilanda belirtildiği gibidir.',
+  },
+
+  viewing: {
+    title: 'Randevu isteyin',
+    lede: 'Bir talep satış ofisine böyle ulaşırdı. Bu gösterimde bilgiler tarayıcınızda kalır.',
+    name: 'Ad soyad',
+    reach: 'Telefon veya e-posta',
+    unit: 'Daire',
+    anyUnit: 'Henüz karar vermedim',
+    message: 'Mesaj (isteğe bağlı)',
+    send: 'Talebi gönderin',
+    sending: 'Gönderiliyor',
+    nameError: 'Ofisin kime döneceğini bilmesi için adınızı yazın.',
+    reachError: 'ad@ornek.com gibi bir e-posta veya en az 7 haneli bir telefon numarası yazın.',
+    demoTitle: 'Kontrol edildi, gönderilmedi',
+    demo: 'Bu bir gösterim olduğu için talep oluşturulmadı ve hiçbir bilgi kaydedilmedi. Gerçek sitede talebiniz şimdi satış ofisine ulaşırdı.',
+    sentTitle: 'Talep gönderildi',
+    sent: 'Talebiniz satış ofisine ulaştı, size dönüş yapılacak.',
+    failed: 'Gönderilemedi. Lütfen bir dakika sonra yeniden deneyin.',
+    again: 'Yeni bir talep yazın',
+    whatsapp: 'Ya da WhatsApp’tan yazın',
+    whatsappText: 'Daire numarası yazılı bir sohbet açar.',
+    whatsappOpen: 'WhatsApp’ı açın',
+    whatsappDemo: 'Bu gösterimde bağlı bir numara yok, bu yüzden sohbet açılmaz.',
+    whatsappMessage: (unit, name) => `Merhaba, ${name} projesindeki ${unit} için randevu almak istiyorum.`,
+  },
+
+  footer: {
+    by: 'Tasarım:',
+    about: 'Bağımsız bir gösterimdir, projenin resmî sitesi değildir.',
+    limits: 'Sokak cephesi bir fotoğrafa göre modellendi. Diğer cepheler, planlar, fiyatlar ve müsaitlik bilgileri örnektir.',
+  },
+
+  explorer: {
+    label: 'Bina gezgini',
+    stage: 'Binanın 3D görünümü. Ok tuşları çevirir, artı ve eksi yakınlaştırır.',
+    back: 'Sayfaya dön',
+    backShort: 'Sayfa',
+    hintMouse: 'Çevirmek için sürükleyin, yakınlaşmak için kaydırın, açmak için bir kata tıklayın.',
+    hintTouch: 'Çevirmek için sürükleyin, iki parmakla yakınlaşın, bir kata dokunun.',
+    views: 'Kamera açıları',
+    zoomIn: 'Yakınlaş',
+    zoomOut: 'Uzaklaş',
+    reset: 'Görünümü sıfırla',
+    tourPin: (unit) => `${unit}, sanal tur`,
+  },
+
+  floor: {
+    back: 'Binaya dön',
+    backShort: 'Bina',
+    up: 'Bir üst kat',
+    down: 'Bir alt kat',
+    homes: 'Bu kattaki daireler',
+    all: 'Bu kattaki tüm daireler',
+    note: 'Alanlar, planlar ve müsaitlik bilgisi örnek veridir.',
+    ask: 'Bu daireyi sorun',
+    only: (unit) => `Bu gösterimde yalnızca ${unit} içinde yürünebilir.`,
+    goTo: (unit) => `${unit} dairesine gidin`,
+    features: 'Özellikler',
+    unit: (id) => `Daire ${id}`,
+  },
+
+  tour: {
+    label: 'Sanal tur',
+    stage: 'Dairenin içi. W, A, S, D veya ok tuşlarıyla yürünür, sürükleyerek etrafa bakılır.',
+    leave: 'Daireden çık',
+    leaveShort: 'Çık',
+    preparing: 'Daire hazırlanıyor',
+    skip: 'Uçuşu atla',
+    rooms: 'Odalar',
+    help: 'Kontroller',
+    closeHelp: 'Anladım',
+    walk: 'Bu tuşlarla veya oklarla yürüyün',
+    look: 'Fareyle bakmak için görüntüye tıklayın ya da sürükleyin',
+    release: 'Esc fareyi serbest bırakır',
+    walkTouch: 'Yürümek için soldaki halkayı kullanın',
+    lookTouch: 'Etrafa bakmak için görüntüyü sürükleyin',
+    stick: 'Yürü',
+    here: (room) => `Buradasınız: ${room}`,
+  },
+
+  fallback: {
+    title: '3D model burada çalışmıyor',
+    text: 'Bu tarayıcıda WebGL 2 yok. Aşağıdaki katlar, planlar ve bilgiler yine de kullanılabilir.',
+    lost: 'Ekran kartı 3D modeli kapattı.',
+    reload: 'Yeniden yükleyin',
+  },
+};
+
+export const copy = { en, tr } as const;

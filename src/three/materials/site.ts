@@ -38,6 +38,17 @@ vec3 waterNormal(vec2 p, float scale, float strength) {
 }
 `;
 
+/** Share by which a tree has dissolved because it stands between a low camera and the building. */
+export const CLEARING_GLSL = /* glsl */ `
+uniform float uClearing;
+float inTheWay(vec3 root) {
+  vec2 axis = vec2(0.0, -8.0) - cameraPosition.xz;
+  float reach = max(length(axis), 1.0);
+  float along = dot(root.xz - cameraPosition.xz, axis / reach);
+  return uClearing * smoothstep(-8.0, 8.0, reach - 32.0 - along) * (1.0 - smoothstep(16.0, 34.0, cameraPosition.y));
+}
+`;
+
 const time = { uTime: stage.time };
 
 export function createSiteMaterials(textures: SiteTextures, lamps: readonly (readonly [number, number, number, number])[]) {
@@ -107,10 +118,10 @@ export function createSiteMaterials(textures: SiteTextures, lamps: readonly (rea
   };
   const lampMaterial = parts.lamp as MeshBasicMaterial;
 
-  const foliage = patchMaterial(
+  const leaves = (extra: Partial<Patch> & { key: string }) => patchMaterial(
     new MeshStandardMaterial({ map: textures.foliage, alphaTest: 0.42, side: DoubleSide, vertexColors: true, roughness: 0.78 }),
     {
-      key: 'foliage',
+      ...extra,
       // Cards are lit by the shape of the whole plant, not by which side faces the camera.
       normal: 'normal = normalize(vNormal);',
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.40) * uNight * 0.10 * smoothstep(7.0, 0.0, vWorldP.y);',
@@ -121,7 +132,16 @@ export function createSiteMaterials(textures: SiteTextures, lamps: readonly (rea
       `,
     },
   );
-  return { parts, foliage, lampMaterial };
+  const foliage = leaves({ key: 'foliage' });
+  const countryFoliage = leaves({
+    key: 'country-foliage',
+    uniforms: { uClearing: stage.clearing },
+    vertexHead: `varying float vGone;\n${CLEARING_GLSL}`,
+    vertexBody: 'vGone = inTheWay((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);\nif (vGone > 0.995) transformed *= 0.0;\n',
+    fragmentHead: 'varying float vGone;\n',
+    fragmentStart: 'if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vGone) discard;',
+  });
+  return { parts, foliage, countryFoliage, lampMaterial };
 }
 
 export type SiteMaterials = ReturnType<typeof createSiteMaterials>;
