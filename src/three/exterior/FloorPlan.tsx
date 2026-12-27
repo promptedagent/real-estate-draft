@@ -24,7 +24,10 @@ function createMaterials() {
     fragmentHead: `varying float vUnit;\nuniform vec3 uUnitColour[${SLOTS}];\nuniform float uUnitGlow[${SLOTS}];\n`,
   };
   return {
-    walls: make(new MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.95, side: DoubleSide }), 'plan-wall', { light: SECTION }),
+    walls: make(new MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.95, side: DoubleSide }), 'plan-wall', {
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uNight * 0.3;',
+      light: SECTION,
+    }),
     floors: make(new MeshStandardMaterial({ roughness: 0.9 }), 'plan-floor', {
       ...unit,
       albedo: /* glsl */ `
@@ -32,9 +35,15 @@ function createMaterials() {
         float chosen = uUnitGlow[plot];
         diffuseColor.rgb = uUnitColour[plot] * (1.0 + 0.42 * max(chosen, 0.0) - 0.25 * max(-chosen, 0.0));
       `,
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (uNight * 0.24 + 0.10 * max(chosen, 0.0));',
+      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * (uNight * 0.3 + 0.10 * max(chosen, 0.0));',
     }),
-    model: make(new MeshStandardMaterial({ color: '#f1eee7', roughness: 0.85 }), 'plan-model', { emissive: 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.6) * uNight * 0.05;' }),
+    model: make(new MeshStandardMaterial({ color: '#f1eee7', roughness: 0.85 }), 'plan-model', {
+      emissive: /* glsl */ `
+        // At night the furniture is lit from above, so that it still stands out from the floor.
+        float upward = max(inverseTransformDirection(normal, viewMatrix).y, 0.0);
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uNight * (0.14 + 0.3 * upward);
+      `,
+    }),
     depth: floorDepthMaterial(stage.floors, DoubleSide),
   };
 }

@@ -8,7 +8,6 @@
 //
 // Run it again after changing rooms, furniture, the building or the site. `npm test` fails
 // when the stored light belongs to older geometry.
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
@@ -19,8 +18,9 @@ import { ATLAS_SIZE, atlasCoordinates, packAtlas, vertexLayout, vertexParts } fr
 import { WALLS } from '../src/three/interior/plan.ts';
 import { exteriorModel, SECTIONS } from '../src/three/exterior/model.ts';
 import { sunDirection } from '../src/three/stage.ts';
-import type { Chart, MeshBuilder } from '../src/three/geometry/MeshBuilder.ts';
+import type { Chart } from '../src/three/geometry/MeshBuilder.ts';
 import { buildBvh } from './lib/bvh.ts';
+import { exteriorPrint, interiorPrint } from './lib/fingerprint.ts';
 import { CHART, KIND, LAMP, PORTAL, SHAPE, type Job, type Task } from './lib/lightWorker.ts';
 
 const args = process.argv.slice(2);
@@ -69,13 +69,6 @@ async function crew(job: Job): Promise<{ run: (task: Task) => Promise<void>; sto
   };
 }
 
-/** Identifies the geometry a result belongs to. */
-function fingerprint(builders: readonly MeshBuilder[]): string {
-  const hash = createHash('sha1');
-  for (const b of builders) hash.update(new Float32Array(b.position)).update(new Uint32Array(b.index));
-  return hash.digest('hex').slice(0, 16);
-}
-
 /** Notes the geometry next to the scripts, where the tests compare it. */
 async function note(part: string, print: string): Promise<void> {
   const path = 'scripts/bake.json';
@@ -92,11 +85,12 @@ const SUN = [2.04 * 0.8, 2.04 * 0.8 * 0.84, 2.04 * 0.8 * 0.66] as const;
 function lampTable(k: Kit): Float64Array {
   const table = new Float64Array(k.lamps.length * LAMP);
   k.lamps.forEach((l, i) => {
-    /** Next to daylight a lamp looks weaker and less yellow. */
+    /** Next to daylight a lamp looks weaker and less yellow; the coves keep most of their gold. */
+    const pure = l.kind === 'strip' ? 0.9 : 0.5;
     const colours = (scale: number) => {
       const night = l.color.map((c) => c * l.power * scale);
       const grey = night[0] * 0.2126 + night[1] * 0.7152 + night[2] * 0.0722;
-      return [...night.map((c) => (c * 0.5 + grey * 0.5) * l.day), ...night];
+      return [...night.map((c) => (c * pure + grey * (1 - pure)) * l.day), ...night];
     };
     const put = (shape: number, scale: number, place: readonly number[]) => table.set([shape, ...colours(scale), ...place], i * LAMP);
     if (l.kind === 'spot') put(SHAPE.spot, POWER.spot, [...l.at, l.radius]);
@@ -174,7 +168,7 @@ function apartment(): Apartment {
     vertices: total,
     offsets,
     links: { start, list: Uint32Array.from(list) },
-    print: fingerprint(INTERIOR_PARTS.map((p) => kit.parts[p])),
+    print: interiorPrint(kit),
   };
 }
 
@@ -572,7 +566,7 @@ async function bakeExterior(): Promise<void> {
   await mkdir('public/baked', { recursive: true });
   await writeFile('public/baked/exterior.bin', bytes);
   console.log(`  public/baked/exterior.bin ${(bytes.length / 1024).toFixed(0)} kB`);
-  await note('exterior', fingerprint(model.map((m) => m.builder)));
+  await note('exterior', exteriorPrint(model));
 }
 
 // --- Run ---------------------------------------------------------------------------------

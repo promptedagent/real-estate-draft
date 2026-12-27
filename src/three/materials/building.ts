@@ -245,10 +245,12 @@ export function createBuildingMaterials(textures: BuildingTextures, floors: Floo
       emissive: highlightGlow,
       light: SECTION,
     }),
-    soffit: make(new MeshStandardMaterial({ color: '#54555a', roughness: 0.85 }), 'soffit', {
+    soffit: make(new MeshStandardMaterial({ color: '#6c6d71', roughness: 0.85 }), 'soffit', {
       ...open,
+      // Paving below throws light up, which the sky alone does not account for.
+      occlusion: 'mix(vOpen, 1.0, 0.4)',
       emissive: /* glsl */ `
-        totalEmissiveRadiance += vec3(1.0, 0.66, 0.36) * uNight * 0.05;
+        totalEmissiveRadiance += vec3(1.0, 0.66, 0.36) * uNight * 0.05 + diffuseColor.rgb * (1.0 - uNight) * 0.45;
       `,
     }),
     frame: make(new MeshStandardMaterial({ color: '#25272a', roughness: 0.42, metalness: 0.45 }), 'frame', open),

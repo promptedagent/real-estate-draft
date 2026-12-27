@@ -65,8 +65,8 @@ function makeNoise(seed: number) {
   return { noise, fbm };
 }
 
-/** Thin crisp line where the field crosses zero. */
-const vein = (field: number, width: number): number => 1 - smooth(0, width, Math.abs(field));
+/** One on the middle of a line, zero from `width` away. */
+const line = (away: number, width: number): number => 1 - smooth(0, width, away);
 
 async function save(name: string, data: Uint8ClampedArray, width: number, height: number, quality = 82): Promise<void> {
   await sharp(Buffer.from(data.buffer), { raw: { width, height, channels: 3 } })
@@ -125,26 +125,65 @@ function tiled(size: number, field: TileField, stone: (u: number, v: number, tin
 
 const FREE = 1 << 20; // a period so long that the pattern never repeats
 
+/** A number in 0..1 that is always the same for the same whole number. */
+const lot = (k: number, salt: number): number => {
+  const x = Math.sin(k * 127.1 + salt * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+interface Strands {
+  angle: number;
+  /** Metres between two veins, on average. */
+  gap: number;
+  wander: number;
+  /** How jagged the line is, 1 by default. */
+  jag?: number;
+  salt: number;
+}
+
+/**
+ * Veins that cross a slab. They swing sideways much more than they double back, so no vein closes
+ * into a ring. Gives the distance to the nearest vein in metres and how strong that vein is here.
+ */
+function strands({ noise }: ReturnType<typeof makeNoise>, { angle, gap, wander, jag = 1, salt }: Strands) {
+  const cos = Math.cos(angle) / gap;
+  const sin = Math.sin(angle) / gap;
+  return (u: number, v: number): { away: number; power: number } => {
+    const s = u * cos + v * sin;
+    const t = v * cos - u * sin;
+    const swing =
+      noise(s * 0.15 + salt, t * 0.5, FREE) * 1.1 +
+      noise(s * 0.4 + salt * 2, t * 1.5, FREE) * 0.4 +
+      noise(s * 1.1, t * 4.3 + salt, FREE) * 0.13 * jag +
+      noise(s * 2.6, t * 11 + salt, FREE) * 0.05 * jag;
+    const bent = s + swing * wander;
+    const near = Math.round(bent);
+    let away = Infinity;
+    let power = 0;
+    for (let k = near - 1; k <= near + 1; k++) {
+      const d = Math.abs(bent - k - (lot(k, salt) - 0.5) * 0.7) * gap;
+      if (d >= away) continue;
+      away = d;
+      power = smooth(-0.2, 0.42, noise(k * 5.37 + salt, t * 0.6, FREE)) * (0.35 + 0.65 * lot(k, salt + 9));
+    }
+    return { away, power };
+  };
+}
+
 const textures: Record<string, () => Promise<void>> = {
   async 'marble-floor'() {
     const n = makeNoise(11);
-    const base = hex('#ebe8e3');
-    const cloud = hex('#dcd8d2');
-    const line = hex('#a19b93');
-    const fine = hex('#bdb7ae');
+    const bold = strands(n, { angle: 0.62, gap: 0.58, wander: 1.1, jag: 0.45, salt: 3 });
+    const fine = strands(n, { angle: 1.02, gap: 0.2, wander: 1.5, jag: 0.5, salt: 17 });
     const data = tiled(2048, { span: 4.8, tile: [1.2, 0.6], grout: 0.0034, groutColor: hex('#c4bfb7'), seed: 5 }, (u, v, tint) => {
-      const wx = n.fbm(u * 1.1, v * 1.1, FREE, 4) * 1.1;
-      const wy = n.fbm(u * 1.1 + 9.2, v * 1.1 + 4.1, FREE, 4) * 1.1;
-      const slant = u * 0.86 + v * 1.25;
-      const cloudy = clamp01(0.5 + n.fbm(u * 1.6 + wx, v * 1.6 + wy, FREE, 4) * 1.1);
-      let c = mixRgb(base, cloud, cloudy * 0.75);
-      const main = vein(n.noise(slant * 0.72 + wx * 1.5, (u - v) * 0.22 + wy * 0.8, FREE), 0.05 + 0.05 * cloudy);
-      const strength = clamp01(0.35 + n.noise(u * 0.9 + 20, v * 0.9, FREE) * 1.2);
-      c = mixRgb(c, line, main * strength * 0.72);
-      const halo = vein(n.noise(slant * 0.72 + wx * 1.5, (u - v) * 0.22 + wy * 0.8, FREE), 0.26);
-      c = mixRgb(c, cloud, halo * 0.45);
-      const thin = vein(n.fbm(u * 2.4 + wx * 2.2, v * 2.4 + wy * 2.2, FREE, 3), 0.022);
-      c = mixRgb(c, fine, thin * 0.42 * clamp01(0.3 + n.noise(u * 1.4, v * 1.4 + 31, FREE) * 1.6));
+      const cloudy = clamp01(0.5 + n.fbm(u * 1.5, v * 1.5, FREE, 5) * 1.3);
+      let c = mixRgb(hex('#ece9e4'), hex('#ddd9d3'), cloudy * 0.8);
+      const rough = 1 + n.fbm(u * 8, v * 8, FREE, 4) * 1.5;
+      const a = bold(u, v);
+      c = mixRgb(c, hex('#bfb9b1'), line(a.away, 0.13 * rough) * a.power * 0.55);
+      c = mixRgb(c, hex('#8d877f'), line(a.away, (0.004 + 0.012 * a.power) * rough) * a.power * 0.62);
+      const b = fine(u, v);
+      c = mixRgb(c, hex('#a8a199'), line(b.away, 0.005 * rough) * b.power * 0.42);
       const lift = (tint - 0.5) * 5;
       return [c[0] + lift, c[1] + lift, c[2] + lift];
     });
@@ -153,40 +192,46 @@ const textures: Record<string, () => Promise<void>> = {
 
   async 'stone-dark'() {
     const n = makeNoise(23);
-    const palette = [hex('#4b463f'), hex('#6a6459'), hex('#857c6c'), hex('#5d4a3a')];
+    const hair = strands(n, { angle: 2.3, gap: 0.17, wander: 1.2, jag: 0.35, salt: 5 });
+    const cross = strands(n, { angle: 0.9, gap: 0.46, wander: 1.4, jag: 0.5, salt: 29 });
     const data = tiled(1024, { span: 2.4, tile: [1.2, 0.6], grout: 0.005, groutColor: hex('#aaa498'), seed: 9 }, (u, v, tint) => {
-      const wx = n.fbm(u * 1.4, v * 1.4, FREE, 5) * 1.6;
-      const wy = n.fbm(u * 1.4 + 7, v * 1.4 + 3, FREE, 5) * 1.6;
-      const a = clamp01(0.5 + n.fbm(u * 1.5 + wx, v * 1.5 + wy, FREE, 6) * 1.5);
-      const b = clamp01(0.5 + n.fbm(u * 3.1 + wy, v * 3.1 + wx, FREE, 5) * 1.4);
-      let c = mixRgb(palette[0], palette[1], a);
-      c = mixRgb(c, palette[2], smooth(0.55, 0.95, b) * 0.65);
-      c = mixRgb(c, palette[3], smooth(0.55, 0.9, clamp01(0.5 + n.fbm(u * 0.8 + 3, v * 0.8 + wx, FREE, 4) * 1.6)) * 0.55);
-      const light = vein(n.noise(u * 1.3 + wx * 1.3, v * 1.3 + wy * 1.3, FREE), 0.03);
-      c = mixRgb(c, hex('#b3a996'), light * 0.38);
-      const lift = (tint - 0.5) * 9;
+      // The bed of the stone runs diagonally: everything is drawn out along it.
+      const s = u * 0.67 - v * 0.74;
+      const t = u * 0.74 + v * 0.67;
+      const bend = n.fbm(s * 1.1, t * 0.9, FREE, 4) * 0.55;
+      const bed = clamp01(0.5 + n.fbm((s + bend) * 5.2, t * 1.5, FREE, 6) * 1.5);
+      const drift = clamp01(0.5 + n.fbm((s + bend) * 1.7 + 8, t * 0.8, FREE, 5) * 1.7);
+      const grain = n.fbm(u * 26, v * 26, FREE, 4);
+      let c = mixRgb(hex('#474239'), hex('#77705f'), bed);
+      c = mixRgb(c, hex('#5c4d40'), smooth(0.5, 0.95, drift) * 0.6);
+      c = mixRgb(c, hex('#8f8674'), smooth(0.6, 1, bed) * smooth(0.6, 0.2, drift) * 0.5);
+      const a = hair(u, v);
+      c = mixRgb(c, hex('#b1a793'), line(a.away, 0.0055) * a.power * 0.42);
+      const b = cross(u, v);
+      c = mixRgb(c, hex('#36302a'), line(b.away, 0.012 * (1 + grain)) * b.power * 0.45);
+      const lift = (tint - 0.5) * 9 + grain * 17;
       return [c[0] + lift, c[1] + lift, c[2] + lift];
     });
-    await save('stone-dark', data, 1024, 1024, 80);
+    await save('stone-dark', data, 1024, 1024, 82);
   },
 
   async 'stone-white'() {
     const n = makeNoise(37);
-    const base = hex('#e6e3de');
+    const bold = strands(n, { angle: 0.7, gap: 0.62, wander: 1.5, jag: 0.8, salt: 7 });
+    const twig = strands(n, { angle: 1.5, gap: 0.075, wander: 1.7, salt: 13 });
     const data = tiled(1024, { span: 2.4, tile: [0.6, 1.2], grout: 0.0035, groutColor: hex('#c9c5be'), seed: 3 }, (u, v) => {
-      const wx = n.fbm(u * 1.2, v * 1.2, FREE, 5) * 1.5;
-      const wy = n.fbm(u * 1.2 + 5, v * 1.2 + 8, FREE, 5) * 1.5;
-      const cloudy = clamp01(0.5 + n.fbm(u * 1.7 + wx, v * 1.7 + wy, FREE, 5) * 1.2);
-      let c = mixRgb(base, hex('#cfcac4'), cloudy * 0.8);
-      const field = n.noise(u * 0.95 + wx * 1.6, v * 0.75 + wy * 1.6, FREE);
-      const gate = smooth(0.0, 0.5, n.noise(u * 0.7 + 14, v * 0.7 + 2, FREE) + 0.12);
-      c = mixRgb(c, hex('#8d7f7d'), vein(field, 0.11) * 0.38 * gate);
-      c = mixRgb(c, hex('#3d2a2e'), vein(field, 0.022) * 0.9 * gate);
-      const twig = n.noise(u * 2.6 + wx * 2, v * 2.2 + wy * 2, FREE);
-      c = mixRgb(c, hex('#5a4448'), vein(twig, 0.016) * 0.6 * gate);
+      const cloudy = clamp01(0.5 + n.fbm(u * 2.6, v * 2.6, FREE, 6) * 1.4);
+      let c = mixRgb(hex('#e8e5e0'), hex('#cfcac4'), cloudy * 0.85);
+      const rough = 1 + n.fbm(u * 14, v * 14, FREE, 4) * 1.7;
+      const a = bold(u, v);
+      const near = Math.exp(-((a.away / 0.07) ** 2)) * a.power;
+      c = mixRgb(c, hex('#a3969a'), line(a.away, 0.05 * rough) * a.power * 0.42);
+      c = mixRgb(c, hex('#3a262b'), line(a.away, (0.002 + 0.011 * a.power) * rough) * smooth(0.05, 0.6, a.power) * 0.92);
+      const b = twig(u, v);
+      c = mixRgb(c, hex('#4b3339'), line(b.away, 0.0055 * rough) * b.power * near * 0.95);
       return c;
     });
-    await save('stone-white', data, 1024, 1024, 80);
+    await save('stone-white', data, 1024, 1024, 82);
   },
 
   async 'stone-black'() {
@@ -195,12 +240,11 @@ const textures: Record<string, () => Promise<void>> = {
     const data = paint(512, 512, (x, y) => {
       const u = (x / 512) * span;
       const v = (y / 512) * span;
-      const wx = n.fbm(u, v, span, 4) * 0.9;
-      const wy = n.fbm(u + 0.5, v + 0.25, span, 4) * 0.9;
-      const cloudy = clamp01(0.5 + n.fbm(u + wx, v + wy, span, 5) * 1.3);
+      const cloudy = clamp01(0.5 + n.fbm(u, v, span, 6) * 1.4);
       let c = mixRgb(hex('#1a1a1c'), hex('#2b2b2d'), cloudy);
-      const line = vein(n.noise(u + wx * 1.3, v + wy * 1.3, span), 0.018);
-      c = mixRgb(c, hex('#77736d'), line * 0.45 * smooth(0.4, 0.9, cloudy));
+      const bent = (u * 2 + v) / 4 + n.noise(u, v, span) * 0.28 + n.fbm(u * 2 + 1, v * 2, span * 2, 4) * 0.12;
+      const away = Math.abs(bent - Math.round(bent));
+      c = mixRgb(c, hex('#77736d'), line(away, 0.02) * 0.5 * smooth(0.05, 0.4, n.noise(u + 2, v + 1, span)));
       return c;
     });
     await save('stone-black', data, 512, 512, 80);
