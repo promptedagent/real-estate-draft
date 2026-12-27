@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { allUnits, mainBuilding, project, tour, tourUnit } from '../src/config/index.ts';
 
@@ -29,6 +30,13 @@ test('the tour leads to an available apartment on its own floor', () => {
   assert.equal(tourUnit.tour, tour.id);
   assert.ok(mainBuilding.floors.find((f) => f.level === tour.level)?.units.includes(tourUnit));
   assert.deepEqual(allUnits.filter((u) => u.tour).map((u) => u.id), [tour.unit]);
+});
+
+test('every room shown on the page has its pictures', () => {
+  for (const id of tour.pictures) {
+    assert.ok(tour.rooms.some((r) => r.id === id), id);
+    for (const time of ['day', 'night']) assert.ok(existsSync(new URL(`../public/rooms/${id}-${time}.webp`, import.meta.url)), `${id}-${time}: npm run poster`);
+  }
 });
 
 test('every camera named by the page exists', () => {

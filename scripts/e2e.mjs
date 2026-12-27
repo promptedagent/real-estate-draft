@@ -240,8 +240,11 @@ async function desktop(browser) {
     turned += (await t.orbit()).azimuth - from;
   }
   check('the building turns all the way round', Math.abs(turned) > Math.PI * 2, `${((turned * 180) / Math.PI).toFixed(0)} degrees`);
+  const chosen = () => page.$$eval('.views [aria-pressed="true"]', (list) => list.length);
+  const none = await chosen();
   await t.click('.dock__row > .tool');
   await t.still();
+  check('a turned building belongs to no camera view, a reset one does', none === 0 && (await chosen()) === 1);
   check('reset returns to the first view', near((await t.orbit()).distance, b.distance, 1));
   for (const [i, c] of project.cameras.filter((x) => !x.hidden).entries()) {
     await t.click('.views .tool', i);
@@ -287,7 +290,13 @@ async function desktop(browser) {
   await t.shot('desktop-floor');
   await t.click('.home', 3);
   await wait(200);
-  check('another home shows its own card', (await t.text('.panel h2')) === copy.en.floor.unit(mainBuilding.floors.find((f) => f.level === tour.level).units[3].id));
+  const fourth = mainBuilding.floors.find((f) => f.level === tour.level).units[3];
+  check('another home shows its own card', (await t.text('.panel h2')) === copy.en.floor.unit(fourth.id));
+  await t.still();
+  await t.click('.unit__actions .button');
+  await t.still();
+  check('asking about a home leads to the empty form with that home chosen', (await page.$eval('#v-unit', (el) => el.value).catch(() => null)) === fourth.id && (await page.evaluate(() => document.activeElement.matches('#viewing h2'))));
+  await page.evaluate((id) => window.__app.getState().selectUnit(id), fourth.id);
   await t.still();
   await t.click('.link', 1);
   await t.still();
@@ -412,6 +421,9 @@ async function laptop(browser) {
     return !above('ı') && above('i');
   });
   check('headings have a real dotless i for Turkish', dotless);
+  await t.page.$eval('.pictures', (el) => el.scrollIntoView({ behavior: 'instant' }));
+  await wait(700);
+  check('the pictures of the rooms have arrived', await t.page.$$eval('.pictures img', (list) => list.length > 0 && list.every((el) => el.complete && el.naturalWidth > 0)));
   await t.section('apartment');
   await t.shot('laptop-apartment');
   await t.page.waitForFunction('window.__app.getState().apartmentReady', { timeout: 60000 });

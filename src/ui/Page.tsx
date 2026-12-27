@@ -70,6 +70,36 @@ function Floors() {
   );
 }
 
+/** What the rooms look like, taken in the tour itself. Each picture is a way in. */
+function Pictures() {
+  const { t, say } = useTexts();
+  const webgl = useApp((s) => s.webgl);
+  const time = useApp((s) => (s.night ? 'night' : 'day'));
+  return (
+    <ul className="pictures">
+      {tour.pictures.map((id) => {
+        const label = say(tour.rooms.find((r) => r.id === id)!.label);
+        const picture = <img src={`/rooms/${id}-${time}.webp`} alt="" loading="lazy" decoding="async" />;
+        return (
+          <li key={id}>
+            {webgl ? (
+              <button type="button" aria-label={t.apartment.startIn(label)} onClick={() => useApp.getState().enterTour(id)}>
+                {picture}
+                <span>{label}</span>
+              </button>
+            ) : (
+              <div>
+                {picture}
+                <span>{label}</span>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Listing() {
   const { t, say, money } = useTexts();
   const { listing } = tour;
@@ -140,6 +170,7 @@ function Apartment() {
           );
         })}
       </div>
+      <Pictures />
       <div className="apartment__facts">
         <div>
           <p className="figures">

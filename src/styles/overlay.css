@@ -325,7 +325,7 @@
 
 .picker--compact .picker__ground {
   margin: 0;
-  padding: 0.5rem 0 0.7rem 1.6rem;
+  padding: var(--space-xs) 0 var(--space-sm) 1.6rem;
   border: 0;
 }
 
@@ -512,7 +512,7 @@
   width: auto;
   height: 1.75rem;
   margin: var(--space-2xs) 0.2rem var(--space-xs);
-  padding: 0 0.3rem 0.25rem;
+  padding: 0 0.3rem var(--space-2xs);
 }
 
 .tip .storey__face::after {
@@ -520,6 +520,8 @@
 }
 
 .tip .window {
+  flex: 1 1 0;
+  min-width: 0;
   height: 1rem;
 }
 
@@ -1004,7 +1006,7 @@ kbd {
 @media (min-width: 860px) and (max-height: 640px) {
   .rail {
     top: calc(var(--edge) * 1.5 + var(--plate));
-    bottom: var(--edge);
+    max-height: calc(100% - var(--edge) * 2.5 - var(--plate));
     overflow-y: auto;
     transform: none;
   }
@@ -1198,8 +1200,13 @@ kbd {
   }
 }
 
-/* Phones held sideways: the help stands to the right of the ring */
+/* Phones held sideways: the help stands to the right of the ring, the card of a floor beside the building */
 @media (max-width: 859px) and (max-height: 500px) {
+  .tip--card {
+    left: auto;
+    width: 22rem;
+  }
+
   .help {
     right: var(--edge);
     left: 11rem;

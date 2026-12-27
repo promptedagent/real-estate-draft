@@ -29,4 +29,5 @@ export const cornerTour: TourConfig = {
     { id: 'bath', label: { en: 'Bathroom', tr: 'Banyo' }, position: [1.4, -11.45], heading: 14 },
     { id: 'loggia', label: { en: 'Loggia', tr: 'Balkon' }, position: [4.35, 0.95], heading: 122 },
   ],
+  pictures: ['living', 'bed1', 'kitchen'],
 };

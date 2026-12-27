@@ -40,8 +40,8 @@ In the tour: `W` `A` `S` `D` or the arrow keys walk, a click captures the mouse 
 
 | Real | Sample or assumed |
 | --- | --- |
-| Street side of Block A, modelled after one photograph: floors, bays, steps, loggias, gate, guard house | The other three sides, the grounds, the pool, the town around it |
-| Look of the rooms, modelled after photographs of a 2+1 apartment | Exact room sizes, all other floor plans |
+| Street side of Block A, modelled after one photograph: floors, bays, steps, loggias, gate, guard house | The other three sides, the grounds, the pool, the place and the equipment of the gym, the town around it |
+| Look of the rooms, modelled after photographs of a 2+1 apartment | Exact room sizes, pictures, cushions, lamps and other small things, all other floor plans |
 | Price, rent, size, services and distances, taken from one published advertisement for a home in Block B | Apartment numbers, areas and availability of all other homes |
 
 The model shows Block A, the advertisement is for Block B. The page says so next to the price. The phone number from the advertisement is not stored anywhere in the project.
@@ -79,21 +79,22 @@ Everything a client changes lives in one folder. Copy `src/config/akacan`, edit 
 | Change | Where | Effort |
 | --- | --- | --- |
 | Name, wordmark, lettering on the gate, agency credit and link | `brand` in `index.ts` | Config. Letters A to Z are drawn by `src/brand/lettering.ts`. |
-| Colours and fonts of the interface | `src/styles/tokens.css` | Config. Day and night values. |
+| Introduction of the development | `about` in `index.ts` | Text |
+| Colours and fonts of the interface | `src/styles/tokens.css`; the body font is loaded in the first line of `src/main.tsx` | Config. Day and night values. |
 | Languages, contact, amenities, distances | `index.ts` | Config |
 | Apartments, areas, statuses, features | `building.ts` | Config |
-| Floors, facade bays, openings, terraces, heights | `building.ts` | Config, up to 13 floors |
+| Floors, facade bays, openings, terraces, heights | `building.ts` | Config, up to 13 floors and 15 homes a floor |
 | Number of buildings | `buildings`, `mainBuilding` in `index.ts` | Config: one to explore, a second one stands beside it as scenery. Exploring several needs a switch in the interface. |
 | Camera views and the ones behind the page | `cameras`, `scenes` in `index.ts` | Config |
 | Price card, rooms, starting point, eye height | `tour.ts` | Config |
-| Sentences of the interface | `src/i18n/copy.ts` | Text. Check `apartment`, `grounds`, `footer` and `hero`, they describe this project. |
+| Sentences of the interface | `src/i18n/copy.ts` | Text. Check `title`, `description`, `hero`, `floors`, `features`, `apartment`, `grounds`, `viewing` and `footer`, they describe this project. |
 | Title and description before the page starts | `index.html` | Text |
 | Mark (diamond), favicon | `MARK` in `src/brand/lettering.ts`, `public/favicon.svg` | Small drawing |
 | Facade colours and materials | `src/three/materials/building.ts` | Development |
-| Gate, planting, pool, surroundings | `src/three/exterior/siteGeometry.ts`, `Surroundings.tsx` | New geometry |
+| Gate, planting, pool, gym, surroundings | `siteGeometry.ts`, `gardens.ts`, `gym.ts`, `Surroundings.tsx` in `src/three/exterior/` | New geometry |
 | Another apartment layout or furniture | `src/three/interior/` | New geometry |
 
-A third language: add its code to `Lang` in `src/config/types.ts`, then fill in what the compiler asks for.
+A third language: add its code to `Lang` in `src/config/types.ts`, fill in what the compiler asks for, then add the code to `languages` in `index.ts`. Without the last step the switcher does not offer it.
 
 ### Adding apartments and floors
 
@@ -107,12 +108,12 @@ A floor lists its facade openings and its homes. A home occupies a range of faca
 
 ### Replacing the exterior
 
-- **Another building from the same kit:** change the numbers in `building.ts`. Bays, balconies, loggias, pergola and stairs are rebuilt from them.
+- **Another building from the same kit:** change the numbers in `building.ts`. Bays, balconies, loggias, pergola and stairs are rebuilt from them. The furnished apartment fits the bay at the right-hand end only if that bay is 5.85 m wide, the block 15.45 m deep, the loggia 1.6 m deep and the storey 3.1 m high. Other measurements need changes in `plan.ts`.
 - **A model from an architect:** load it in `src/three/exterior/Building.tsx`. Opening a floor needs to know which storey a vertex belongs to, stored in the attribute `aFloor` (0 ground floor, 1 to 13 storeys, 14 roof, 15 the windows of the apartment with a tour). Heights come from `massing.ts`.
 
 ### Replacing the interior
 
-`plan.ts` holds the walls, the openings and the footprints of the furniture. The collisions, the walks between rooms, the small map and the drawing on the page read the same data. Furniture and finishes are in `shell.ts`, `living.ts`, `kitchen.ts`, `bedrooms.ts` and `bath.ts`. `place.ts` holds the way in. There is one furnished apartment; a second one needs its own plan and geometry, and a way to choose between them.
+`plan.ts` holds the walls, the openings and the footprints of the furniture. The collisions, the walks between rooms, the small map and the drawing on the page read the same data. Furniture and finishes are in `shell.ts`, `living.ts`, `kitchen.ts`, `bedrooms.ts` and `bath.ts`, lamps, plants, pictures and small things in `decor.ts`. `place.ts` holds the way in. There is one furnished apartment; a second one needs its own plan and geometry, and a way to choose between them.
 
 ### After changing geometry or finishes
 
@@ -121,7 +122,7 @@ A floor lists its facade openings and its homes. A home occupies a range of faca
 | `npm run bake` | `public/baked/`, light and shade computed in advance, a few minutes with all processor cores | rooms, furniture, building or site changed. `npm test` fails until it is done. |
 | `npm run bake -- interior` or `exterior` | only that part | |
 | `npm run textures` | `public/textures/` | recipes in `scripts/textures.ts` changed |
-| `npm run build && npm run poster && npm run build` | pictures for devices without 3D and for link previews | the building looks different |
+| `npm run build`, `npm run poster`, `npm run build`, one after the other | pictures for devices without 3D and for link previews | the building looks different |
 | `python scripts/font.py` | `src/fonts/residence-display.woff2` | only when the display face changes, needs `fonttools` and `brotli` |
 
 The display face is Tenor Sans with its Turkish letters corrected (the original draws `ı` with a dot). Its licence, the SIL Open Font License, is in `src/fonts/OFL.txt` and asks for a different name, hence "Residence Display". When you choose another display face, check `ı`, `ş`, `ğ` and `İ` first; `npm run e2e` tests the dotless i.

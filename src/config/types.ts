@@ -164,6 +164,8 @@ export interface TourConfig {
   building: string;
   level: number;
   rooms: readonly RoomConfig[];
+  /** Rooms shown as pictures on the page, the first one large. `npm run poster` takes them. */
+  pictures: readonly string[];
   /** Where the visitor lands after the entry flight. */
   spawn: { position: readonly [number, number]; heading: number };
   eyeHeight: number;

@@ -1,6 +1,6 @@
 import { Canvas, useThree } from '@react-three/fiber';
 import { lazy, Suspense, useEffect } from 'react';
-import { CustomToneMapping, PCFShadowMap } from 'three';
+import { CustomToneMapping, PCFShadowMap, type Camera, type Object3D, type Scene, type WebGLRenderer } from 'three';
 import { useApp } from '../state/store.ts';
 import './materials/tone.ts';
 import { floorOrbit, insetsFor, presetOrbit } from './camera/framing.ts';
@@ -37,6 +37,17 @@ function LateInterior() {
   );
 }
 
+/** Behind the curtain once everything is drawn, also what lies outside the picture: its first time takes long. */
+function drawAll(gl: WebGLRenderer, scene: Scene, camera: Camera): void {
+  const culled: Object3D[] = [];
+  scene.traverse((o) => {
+    if (o.frustumCulled) culled.push(o);
+    o.frustumCulled = false;
+  });
+  gl.render(scene, camera);
+  for (const o of culled) o.frustumCulled = true;
+}
+
 /** Compiles all shaders before the scene is shown, so the first frames do not stutter. */
 function Ready() {
   const { gl, scene, camera } = useThree();
@@ -47,6 +58,7 @@ function Ready() {
       .catch(() => undefined)
       .then(() => {
         if (!alive) return;
+        drawAll(gl, scene, camera);
         useApp.getState().set({ ready: true, progress: 1 });
         stage.invalidate();
       });
