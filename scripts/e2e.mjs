@@ -2,7 +2,7 @@
 //
 //   npm run build && npm run e2e            every part
 //   npm run e2e -- desktop phone            only these parts
-//   URL=http://localhost:5173 npm run e2e   against a running server
+//   URL=http://localhost:5210 npm run e2e   against a running server
 //
 // Uses the installed Edge or Chrome (see scripts/lib/browser.mjs) and downloads nothing.
 

@@ -10,9 +10,9 @@ Needs Node 24 or newer.
 
 ```bash
 npm install          # about 200 MB in node_modules
-npm run dev          # http://localhost:5173
+npm run dev          # http://localhost:5210
 npm run build        # type check and production build into dist/
-npm run preview      # serves dist/ on http://localhost:4173
+npm run preview      # serves dist/ on http://localhost:4210
 ```
 
 Checks:

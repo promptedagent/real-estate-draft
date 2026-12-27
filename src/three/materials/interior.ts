@@ -17,6 +17,13 @@ import { INTERIOR, type InteriorPart } from '../interior/kit.ts';
 import { stage } from '../stage.ts';
 import { atmosphereUniforms, REFLECTION_GLSL, SKY_GLSL } from './atmosphere.ts';
 
+/** Twelve reads around the point soften the edge of the sun. Written out, because Direct3D warns about them in a loop. */
+const SUN_READS = Array.from({ length: 12 }, (_, i) => {
+  const r = Math.sqrt((i + 0.5) / 12) * 0.0013;
+  const at = [Math.cos(i * 2.399963) * r, Math.sin(i * 2.399963) * r].map((v) => v.toFixed(8)).join(', ');
+  return `sum += textureLod(uSunMap, vec3(q.xy + vec2(${at}), q.z - 0.0006), 0.0);`;
+}).join('\n  ');
+
 // One small shader for the whole apartment. Diffuse light is baked, the sun is a sharp
 // static shadow map, reflections come from a room capture or from a mirrored view.
 
@@ -151,11 +158,7 @@ float sunlight(vec3 p, vec3 n) {
   vec3 q = (uSunMatrix * vec4(p + n * 0.014, 1.0)).xyz;
   if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 1.0;
   float sum = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float r = sqrt((float(i) + 0.5) / 12.0) * 0.0013;
-    float a = float(i) * 2.399963;
-    sum += textureLod(uSunMap, vec3(q.xy + vec2(cos(a), sin(a)) * r, q.z - 0.0006), 0.0);
-  }
+  ${SUN_READS}
   return sum / 12.0;
 }
 

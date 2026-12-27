@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   build: { target: 'es2022' },
-  server: { host: '127.0.0.1', port: 5173 },
-  preview: { host: '127.0.0.1', port: 4173 },
+  // Not the usual 5173 and 4173, so that this site never answers in place of another project.
+  server: { host: '127.0.0.1', port: 5210 },
+  preview: { host: '127.0.0.1', port: 4210 },
 });
