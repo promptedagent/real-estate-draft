@@ -6,6 +6,7 @@ import { useApp } from '../../state/store.ts';
 import { interiorAssets, type InteriorAssets } from '../assets.ts';
 import { rig } from '../camera/rig.ts';
 import { blank, blankCube, createInteriorMaterials, interiorUniforms as shared, type InteriorTextures } from '../materials/interior.ts';
+import { ORDER } from '../order.ts';
 import { apartment } from '../reveal.ts';
 import { stage } from '../stage.ts';
 import { buildApartment } from './apartment.ts';
@@ -74,8 +75,8 @@ function createModel(assets: InteriorAssets): Model {
     // The floor is left out of its own mirrored view.
     if (part !== 'marble') mesh.layers.enable(LAYER.floorView);
     mesh.layers.enable(LAYER.roomView);
-    if (part === 'glass') mesh.renderOrder = 4;
-    else if (part !== 'glow' && part !== 'mirror') shade.push(geometry);
+    mesh.renderOrder = part === 'glass' ? ORDER.roomGlass : atlasParts.includes(part) ? ORDER.roomShell : ORDER.room;
+    if (part !== 'glass' && part !== 'glow' && part !== 'mirror') shade.push(geometry);
     group.add(mesh);
   }
   return { group, shade, mirrors: kit.mirrors };

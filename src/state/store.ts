@@ -26,6 +26,8 @@ export interface AppState {
   /** The graphics card has dropped the model; only a reload brings it back. */
   lost: boolean;
   quality: Quality;
+  /** Upper limit for drawn pixels per CSS pixel. */
+  sharpness: number;
   level: number | null;
   hoverLevel: number | null;
   unit: string | null;
@@ -87,6 +89,7 @@ export const useApp = create<AppState>((set, get) => ({
   webgl: true,
   lost: false,
   quality: 'high',
+  sharpness: 1.75,
   level: null,
   hoverLevel: null,
   unit: null,

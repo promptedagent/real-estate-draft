@@ -18,6 +18,7 @@ import { random } from '../geometry/MeshBuilder.ts';
 import { REFLECTION_GLSL } from '../materials/atmosphere.ts';
 import { patchMaterial } from '../materials/patch.ts';
 import { CLEARING_GLSL, WATER_GLSL } from '../materials/site.ts';
+import { ORDER } from '../order.ts';
 import { stage, sunDirection } from '../stage.ts';
 import { plantGeometry } from './plants.ts';
 import { buildLand, countryTrees, SEA_LEVEL, townHouses } from './world.ts';
@@ -141,11 +142,13 @@ export function Surroundings({ foliage }: { foliage: Material }) {
     const root = new Group();
     const land = new Mesh(buildLand().toGeometry(), landMaterial());
     land.receiveShadow = true;
+    land.renderOrder = ORDER.land;
     root.add(land);
 
     const sea = new Mesh(new PlaneGeometry(9000, 5200), seaMaterial());
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, SEA_LEVEL, -2820);
+    sea.renderOrder = ORDER.land;
     root.add(sea);
 
     const houses = townHouses();
@@ -156,6 +159,7 @@ export function Surroundings({ foliage }: { foliage: Material }) {
     const turn = new Quaternion();
     houses.forEach((h, i) => town.setMatrixAt(i, matrix.compose(new Vector3(h.x, h.y, h.z), turn.setFromAxisAngle(UP, h.turn), new Vector3(h.w, h.h, h.d))));
     town.computeBoundingSphere();
+    town.renderOrder = ORDER.country;
     root.add(town);
 
     const trees = countryTrees(560);
@@ -170,6 +174,7 @@ export function Surroundings({ foliage }: { foliage: Material }) {
         mesh.setColorAt(i, colour.setRGB(0.8 + rand() * 0.4, 0.85 + rand() * 0.35, 0.75 + rand() * 0.25));
       });
       mesh.computeBoundingSphere();
+      mesh.renderOrder = ORDER.country;
       root.add(mesh);
     }
 
@@ -185,7 +190,7 @@ export function Surroundings({ foliage }: { foliage: Material }) {
       shades.setMatrixAt(i, matrix.compose(at, turn, new Vector3(item.wide, 1, item.long)));
     });
     shades.computeBoundingSphere();
-    shades.renderOrder = 1;
+    shades.renderOrder = ORDER.shades;
     root.add(shades);
     // Also visible through the windows in mirrors and on the polished floor.
     root.traverse((object) => object.layers.enableAll());

@@ -228,6 +228,7 @@ export function Director() {
       element.style.visibility = hidden ? 'hidden' : 'visible';
     }
 
+    stage.running = busy;
     if (busy) {
       stage.time.value += step;
       stage.invalidate();

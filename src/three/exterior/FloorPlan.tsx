@@ -5,6 +5,7 @@ import { mainBuilding, tour, unitById } from '../../config/index.ts';
 import { useApp } from '../../state/store.ts';
 import { approach } from '../camera/orbit.ts';
 import { floorDepthMaterial, floorMaterial, SECTION } from '../materials/building.ts';
+import { ORDER } from '../order.ts';
 import { STATUS_COLOUR } from '../palette.ts';
 import { apartment, levelOf, massing } from '../reveal.ts';
 import { stage } from '../stage.ts';
@@ -75,6 +76,7 @@ export function FloorPlan() {
       mesh.receiveShadow = true;
       mesh.customDepthMaterial = materials.depth;
       mesh.frustumCulled = false;
+      mesh.renderOrder = ORDER.plan;
       root.add(mesh);
     }
     return root;

@@ -11,6 +11,7 @@ import { Exterior } from './exterior/Exterior.tsx';
 import { FloorPlan } from './exterior/FloorPlan.tsx';
 import { attachWalk, goToRoom } from './interior/controls.ts';
 import { APARTMENT } from './interior/place.ts';
+import { density, Pace } from './Pace.tsx';
 import { attachPointer } from './pointer.ts';
 import { stage } from './stage.ts';
 
@@ -65,10 +66,11 @@ function Debug() {
 export default function Experience() {
   useEffect(attachPointer, []);
   useEffect(attachWalk, []);
+  const sharpness = useApp((s) => s.sharpness);
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, 1.75]}
+      dpr={density(sharpness)}
       shadows={{ type: PCFShadowMap, autoUpdate: false }}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping, toneMappingExposure: 0.78 }}
       camera={{ fov: 30, near: 1, far: 5000 }}
@@ -78,6 +80,7 @@ export default function Experience() {
         gl.domElement.addEventListener('webglcontextlost', () => useApp.getState().set({ lost: true }));
       }}
     >
+      <Pace />
       <Director />
       <Atmosphere />
       <Suspense fallback={null}>

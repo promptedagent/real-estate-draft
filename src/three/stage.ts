@@ -43,6 +43,10 @@ export const stage = {
   clearing: { value: 1 },
   /** Set when something that casts a shadow has moved. */
   shadowsDirty: true,
+  /** The last frame asked for the next one, because something moves. */
+  running: false,
+  /** Typical time between two frames in milliseconds, 0 until measured. */
+  pace: 0,
   /** Asks for one more frame. Replaced once the canvas exists. */
   invalidate: () => {},
 };

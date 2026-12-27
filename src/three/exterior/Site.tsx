@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { random } from '../geometry/MeshBuilder.ts';
 import type { SiteMaterials } from '../materials/site.ts';
+import { ORDER } from '../order.ts';
 import { stage } from '../stage.ts';
 import { openness } from './model.ts';
 import { PLANT_KINDS, plantGeometry } from './plants.ts';
@@ -21,6 +22,7 @@ export function Site({ site, materials, shade }: { site: SiteModel; materials: S
       mesh.name = `site-${part}`;
       mesh.receiveShadow = part !== 'lamp';
       mesh.castShadow = part === 'solid';
+      mesh.renderOrder = ORDER.site;
       root.add(mesh);
     }
 
@@ -40,6 +42,7 @@ export function Site({ site, materials, shade }: { site: SiteModel; materials: S
       mesh.name = `plant-${kind}`;
       mesh.castShadow = true;
       mesh.receiveShadow = kind !== 'strap';
+      mesh.renderOrder = ORDER.plants;
       mesh.computeBoundingSphere();
       root.add(mesh);
     }

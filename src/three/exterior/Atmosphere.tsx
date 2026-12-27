@@ -13,6 +13,7 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { atmosphereUniforms, SKY_GLSL } from '../materials/atmosphere.ts';
+import { ORDER } from '../order.ts';
 import { stage, sunDirection } from '../stage.ts';
 import { useApp } from '../../state/store.ts';
 
@@ -102,7 +103,7 @@ export function Atmosphere() {
     });
     const mesh = new Mesh(new SphereGeometry(1, 48, 24), material);
     mesh.frustumCulled = false;
-    mesh.renderOrder = -10;
+    mesh.renderOrder = ORDER.sky;
     mesh.layers.enableAll();
     return mesh;
   }, [quality]);

@@ -34,6 +34,7 @@ export const HAZE_GLSL = /* glsl */ `
 vec3 applyHaze(vec3 color, vec3 worldPosition, vec3 eye) {
   vec3 ray = worldPosition - eye;
   float distance = length(ray);
+  if (distance < 125.0) return color;
   float amount = 1.0 - exp(-pow(max(distance - 120.0, 0.0) * 0.00075, 1.2));
   vec3 direction = ray / max(distance, 0.001);
   direction.y = max(direction.y, 0.0) * 0.35 + 0.015;
