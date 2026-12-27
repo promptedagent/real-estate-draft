@@ -1,0 +1,191 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect } from 'react';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { project, tour } from '../config/index.ts';
+import { useApp, type AppState } from '../state/store.ts';
+import { approach, clamp } from './camera/orbit.ts';
+import { BUILDING_BOX, floorOrbit, insetsFor, presetOrbit } from './camera/framing.ts';
+import { rig } from './camera/rig.ts';
+import { planState } from './exterior/FloorPlan.tsx';
+import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
+import { ENTRY, standAt } from './interior/place.ts';
+import { labels } from './labels.ts';
+import { apartment, highlight, reveal, showApartment } from './reveal.ts';
+import { stage } from './stage.ts';
+
+/** Turns changes of the application state into camera moves and building animation. */
+
+let timer = 0;
+const later = (ms: number, fn: () => void) => {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(fn, ms);
+};
+const arrive = () => useApp.getState().set({ moving: false });
+const depart = () => useApp.getState().set({ moving: true });
+
+function toBuilding(s: AppState, from: AppState['view']): void {
+  const view = s.view === 'home' ? 'home' : 'explore';
+  const insets = insetsFor(view, rig.size);
+  const target = presetOrbit(view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
+  rig.setInsets(insets);
+  rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
+  window.clearTimeout(timer);
+  depart();
+  if (from === 'tour') {
+    // The ceiling opens, the camera backs out over the cut walls, the floors settle again.
+    reveal(tour.level, { duration: 0.7 });
+    later(520, () => {
+      rig.orbitTo(target, 3, arrive, 'power2.inOut');
+      later(1300, () => {
+        reveal(null, { duration: 1.2 });
+        later(1500, () => showApartment(false));
+      });
+    });
+    return;
+  }
+  reveal(null);
+  if (from === 'floor') later(1200, () => showApartment(false));
+  rig.orbitTo(target, from === 'floor' ? 1.7 : 1.9, arrive);
+}
+
+function toFloor(s: AppState, instant = false): void {
+  const level = s.level!;
+  const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
+  const anchor = planState.level === level ? planState.plan?.units.find((u) => u.id === s.unit)?.anchor : undefined;
+  rig.setInsets(insets);
+  rig.setLimits({ elevation: [0.3, 1.35], distance: [14, 150] });
+  window.clearTimeout(timer);
+  showApartment(level === tour.level);
+  highlight(null);
+  reveal(level, { instant });
+  depart();
+  rig.orbitTo(floorOrbit(level, rig.size, insets, anchor), instant ? 0.01 : 1.7, arrive);
+}
+
+function toTour(s: AppState): void {
+  depart();
+  highlight(null);
+  const aspect = rig.size.width / rig.size.height;
+  rig.setInsets(insetsFor('tour', rig.size));
+  if (!s.apartmentReady) {
+    // Wait in front of the loggia until the rooms are loaded.
+    reveal(null);
+    rig.orbitTo({ azimuth: 0.55, elevation: 0.16, distance: 42, x: 21, y: 11.5, z: -2, fov: 38 }, 2.4);
+    return;
+  }
+  showApartment(true);
+  reveal(null, { duration: 1.1 });
+  const { position, heading } = tour.spawn;
+  const camera = rig.camera!;
+  const near = camera.position.distanceTo(ENTRY.points[0]) < 24;
+  rig.glideTo(ENTRY.points, ENTRY.looks, standAt(position, heading, aspect), near ? 4.2 : 5.4, () => {
+    arrive();
+    useApp.getState().set({ room: 'living' });
+  });
+}
+
+function react(s: AppState, p: AppState): void {
+  if (s.view !== p.view) {
+    if (s.view === 'tour') toTour(s);
+    else if (s.view === 'floor') toFloor(s);
+    else toBuilding(s, p.view);
+    return;
+  }
+  if (s.view === 'tour' && s.apartmentReady && !p.apartmentReady) return toTour(s);
+  if (s.view === 'floor') {
+    if (s.level !== p.level) toFloor(s);
+    else if (s.apartmentReady !== p.apartmentReady) showApartment(s.level === tour.level);
+    else if (s.unit !== p.unit) {
+      const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
+      const anchor = planState.plan?.units.find((u) => u.id === s.unit)?.anchor;
+      rig.setInsets(insets);
+      rig.orbitTo(floorOrbit(s.level!, rig.size, insets, anchor), 1.1, arrive);
+    }
+    return;
+  }
+  if (s.view === 'explore' && s.presetRun !== p.presetRun) toBuilding(s, 'explore');
+  if (s.view === 'home' && s.scene !== p.scene) toBuilding(s, 'home');
+  if (s.view !== 'tour' && s.hoverLevel !== p.hoverLevel) highlight(s.hoverLevel);
+}
+
+const point = new Vector3();
+
+export function Director() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+
+  useLayoutEffect(() => {
+    if (camera instanceof PerspectiveCamera) rig.camera = camera;
+    stage.invalidate = invalidate;
+    rig.solid = [...BUILDING_BOX.min, ...BUILDING_BOX.max];
+  }, [camera, invalidate]);
+
+  // Keep the framing when the window changes.
+  useLayoutEffect(() => {
+    rig.size = { width: size.width, height: size.height };
+    const s = useApp.getState();
+    if (rig.flying) return;
+    if (s.view === 'tour') {
+      rig.walker.fov = standAt([0, 0], 0, size.width / size.height).fov;
+    } else if (s.view === 'floor') {
+      toFloor(s, true);
+    } else {
+      const insets = insetsFor(s.view, rig.size);
+      const orbit = presetOrbit(s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
+      rig.setInsets(insets, true);
+      rig.setLimits({ distance: [24, Math.max(132, orbit.distance * 1.15)] });
+      if (s.introDone) rig.cut(orbit);
+    }
+    stage.invalidate();
+  }, [size]);
+
+  useEffect(() => useApp.subscribe(react), []);
+
+  useFrame((_, dt) => {
+    const step = Math.min(dt, 0.05);
+    let busy = rig.update(dt);
+
+    // Day and night.
+    const goal = useApp.getState().night ? 1 : 0;
+    const night = stage.night.value;
+    if (night !== goal) {
+      const next = clamp(night + Math.sign(goal - night) * step * 0.85, 0, 1);
+      stage.night.value = Math.abs(next - goal) < 0.001 ? goal : next;
+      busy = true;
+    }
+
+    // The second block dissolves while it stands between the camera and the main one.
+    const eye = rig.camera!.position;
+    const dx = NEIGHBOUR.x - eye.x;
+    const dz = NEIGHBOUR.z - eye.z;
+    const toMain = Math.hypot(eye.x, eye.z + 8) || 1;
+    const along = -(dx * eye.x + dz * (eye.z + 8)) / toMain;
+    const aside = Math.abs(dx * (eye.z + 8) - dz * eye.x) / toMain;
+    const blocks = rig.mode === 'orbit' && along > -26 && along < toMain - 30 && aside < 46;
+    const { fade } = stage.neighbour;
+    const target = blocks ? 0 : 1;
+    if (fade.value[0] !== target) {
+      const next = approach(fade.value[0], target, 5, step);
+      fade.value.fill(Math.abs(next - target) < 0.01 ? target : next);
+      stage.shadowsDirty = true;
+      busy = true;
+    }
+
+    for (const { element, point: at } of labels.values()) {
+      point.copy(at).project(rig.camera!);
+      const hidden = point.z > 1 || Math.abs(point.x) > 1.1 || Math.abs(point.y) > 1.1;
+      element.style.transform = `translate(-50%, -50%) translate(${(((point.x + 1) / 2) * rig.size.width).toFixed(1)}px, ${(((1 - point.y) / 2) * rig.size.height).toFixed(1)}px)`;
+      element.style.visibility = hidden ? 'hidden' : 'visible';
+    }
+
+    if (busy) {
+      stage.time.value += step;
+      stage.invalidate();
+    }
+  }, -3);
+
+  return null;
+}
+
+export { apartment };

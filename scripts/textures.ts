@@ -1,0 +1,567 @@
+// Generates every texture used by the scene. No photographs, no downloads.
+// Run with `npm run textures`; pass names to rebuild only some of them.
+import { mkdir, stat } from 'node:fs/promises';
+import sharp, { type WebpOptions } from 'sharp';
+import { random } from '../src/three/geometry/MeshBuilder.ts';
+
+const OUT = 'public/textures';
+type Rgb = [number, number, number];
+
+const hex = (value: string): Rgb => [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smooth = (a: number, b: number, x: number): number => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/** Gradient noise that repeats after `period` lattice cells. */
+function makeNoise(seed: number) {
+  const rand = random(seed);
+  const perm = new Uint16Array(512);
+  const order = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  for (let i = 0; i < 512; i++) perm[i] = order[i & 255];
+  const gx = new Float32Array(256);
+  const gy = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const a = rand() * Math.PI * 2;
+    gx[i] = Math.cos(a);
+    gy[i] = Math.sin(a);
+  }
+  const wrap = (v: number, p: number) => ((v % p) + p) % p;
+  const noise = (x: number, y: number, px: number, py = px): number => {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const a = wrap(x0, px) & 255;
+    const b = wrap(x0 + 1, px) & 255;
+    const c = wrap(y0, py) & 255;
+    const d = wrap(y0 + 1, py) & 255;
+    const h = (i: number, j: number, dx: number, dy: number) => {
+      const g = perm[perm[i] + j];
+      return gx[g] * dx + gy[g] * dy;
+    };
+    return mix(mix(h(a, c, fx, fy), h(b, c, fx - 1, fy), u), mix(h(a, d, fx, fy - 1), h(b, d, fx - 1, fy - 1), u), v) * 1.45;
+  };
+  const fbm = (x: number, y: number, px: number, octaves: number, py = px): number => {
+    let sum = 0;
+    let amp = 0.5;
+    let f = 1;
+    for (let i = 0; i < octaves; i++) {
+      sum += amp * noise(x * f, y * f, px * f, py * f);
+      f *= 2;
+      amp *= 0.5;
+    }
+    return sum;
+  };
+  return { noise, fbm };
+}
+
+/** Thin crisp line where the field crosses zero. */
+const vein = (field: number, width: number): number => 1 - smooth(0, width, Math.abs(field));
+
+async function save(name: string, data: Uint8ClampedArray, width: number, height: number, quality = 82): Promise<void> {
+  await sharp(Buffer.from(data.buffer), { raw: { width, height, channels: 3 } })
+    .webp({ quality, effort: 6 })
+    .toFile(`${OUT}/${name}.webp`);
+}
+
+function paint(width: number, height: number, shade: (x: number, y: number) => Rgb): Uint8ClampedArray {
+  const data = new Uint8ClampedArray(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const c = shade(x, y);
+      const i = (y * width + x) * 3;
+      data[i] = c[0];
+      data[i + 1] = c[1];
+      data[i + 2] = c[2];
+    }
+  }
+  return data;
+}
+
+interface TileField {
+  /** Metres covered by the texture. */
+  span: number;
+  tile: readonly [number, number];
+  /** Shift every other row by this fraction of a tile. */
+  bond?: number;
+  grout: number;
+  groutColor: Rgb;
+  seed: number;
+}
+
+/** Splits a texture into tiles, each cut from a different place in the stone. */
+function tiled(size: number, field: TileField, stone: (u: number, v: number, tint: number) => Rgb): Uint8ClampedArray {
+  const { span, tile, bond = 0, grout, groutColor } = field;
+  const columns = Math.round(span / tile[0]);
+  const rows = Math.round(span / tile[1]);
+  const rand = random(field.seed);
+  const cuts = Array.from({ length: columns * rows }, () => ({ x: rand() * 40, y: rand() * 40, flip: rand() < 0.5 ? -1 : 1, tint: rand() }));
+  const pixel = span / size;
+  return paint(size, size, (px, py) => {
+    const mx = (px + 0.5) * pixel;
+    const my = (py + 0.5) * pixel;
+    const row = Math.floor(my / tile[1]);
+    const shifted = (mx + (row % 2) * bond * tile[0]) % span;
+    const column = Math.floor(shifted / tile[0]) % columns;
+    const cut = cuts[row * columns + column];
+    const lx = shifted - column * tile[0];
+    const ly = my - row * tile[1];
+    const edge = Math.min(lx, tile[0] - lx, ly, tile[1] - ly);
+    const c = stone(cut.x + lx * cut.flip, cut.y + ly, cut.tint);
+    const joint = 1 - smooth(grout * 0.5 - pixel * 0.5, grout * 0.5 + pixel * 0.7, edge);
+    return mixRgb(c, groutColor, joint);
+  });
+}
+
+const FREE = 1 << 20; // a period so long that the pattern never repeats
+
+const textures: Record<string, () => Promise<void>> = {
+  async 'marble-floor'() {
+    const n = makeNoise(11);
+    const base = hex('#ebe8e3');
+    const cloud = hex('#dcd8d2');
+    const line = hex('#a19b93');
+    const fine = hex('#bdb7ae');
+    const data = tiled(2048, { span: 4.8, tile: [1.2, 0.6], grout: 0.0034, groutColor: hex('#c4bfb7'), seed: 5 }, (u, v, tint) => {
+      const wx = n.fbm(u * 1.1, v * 1.1, FREE, 4) * 1.1;
+      const wy = n.fbm(u * 1.1 + 9.2, v * 1.1 + 4.1, FREE, 4) * 1.1;
+      const slant = u * 0.86 + v * 1.25;
+      const cloudy = clamp01(0.5 + n.fbm(u * 1.6 + wx, v * 1.6 + wy, FREE, 4) * 1.1);
+      let c = mixRgb(base, cloud, cloudy * 0.75);
+      const main = vein(n.noise(slant * 0.72 + wx * 1.5, (u - v) * 0.22 + wy * 0.8, FREE), 0.05 + 0.05 * cloudy);
+      const strength = clamp01(0.35 + n.noise(u * 0.9 + 20, v * 0.9, FREE) * 1.2);
+      c = mixRgb(c, line, main * strength * 0.72);
+      const halo = vein(n.noise(slant * 0.72 + wx * 1.5, (u - v) * 0.22 + wy * 0.8, FREE), 0.26);
+      c = mixRgb(c, cloud, halo * 0.45);
+      const thin = vein(n.fbm(u * 2.4 + wx * 2.2, v * 2.4 + wy * 2.2, FREE, 3), 0.022);
+      c = mixRgb(c, fine, thin * 0.42 * clamp01(0.3 + n.noise(u * 1.4, v * 1.4 + 31, FREE) * 1.6));
+      const lift = (tint - 0.5) * 5;
+      return [c[0] + lift, c[1] + lift, c[2] + lift];
+    });
+    await save('marble-floor', data, 2048, 2048, 80);
+  },
+
+  async 'stone-dark'() {
+    const n = makeNoise(23);
+    const palette = [hex('#4b463f'), hex('#6a6459'), hex('#857c6c'), hex('#5d4a3a')];
+    const data = tiled(1024, { span: 2.4, tile: [1.2, 0.6], grout: 0.005, groutColor: hex('#aaa498'), seed: 9 }, (u, v, tint) => {
+      const wx = n.fbm(u * 1.4, v * 1.4, FREE, 5) * 1.6;
+      const wy = n.fbm(u * 1.4 + 7, v * 1.4 + 3, FREE, 5) * 1.6;
+      const a = clamp01(0.5 + n.fbm(u * 1.5 + wx, v * 1.5 + wy, FREE, 6) * 1.5);
+      const b = clamp01(0.5 + n.fbm(u * 3.1 + wy, v * 3.1 + wx, FREE, 5) * 1.4);
+      let c = mixRgb(palette[0], palette[1], a);
+      c = mixRgb(c, palette[2], smooth(0.55, 0.95, b) * 0.65);
+      c = mixRgb(c, palette[3], smooth(0.55, 0.9, clamp01(0.5 + n.fbm(u * 0.8 + 3, v * 0.8 + wx, FREE, 4) * 1.6)) * 0.55);
+      const light = vein(n.noise(u * 1.3 + wx * 1.3, v * 1.3 + wy * 1.3, FREE), 0.03);
+      c = mixRgb(c, hex('#b3a996'), light * 0.38);
+      const lift = (tint - 0.5) * 9;
+      return [c[0] + lift, c[1] + lift, c[2] + lift];
+    });
+    await save('stone-dark', data, 1024, 1024, 80);
+  },
+
+  async 'stone-white'() {
+    const n = makeNoise(37);
+    const base = hex('#e6e3de');
+    const data = tiled(1024, { span: 2.4, tile: [0.6, 1.2], grout: 0.0035, groutColor: hex('#c9c5be'), seed: 3 }, (u, v) => {
+      const wx = n.fbm(u * 1.2, v * 1.2, FREE, 5) * 1.5;
+      const wy = n.fbm(u * 1.2 + 5, v * 1.2 + 8, FREE, 5) * 1.5;
+      const cloudy = clamp01(0.5 + n.fbm(u * 1.7 + wx, v * 1.7 + wy, FREE, 5) * 1.2);
+      let c = mixRgb(base, hex('#cfcac4'), cloudy * 0.8);
+      const field = n.noise(u * 0.95 + wx * 1.6, v * 0.75 + wy * 1.6, FREE);
+      const gate = smooth(0.0, 0.5, n.noise(u * 0.7 + 14, v * 0.7 + 2, FREE) + 0.12);
+      c = mixRgb(c, hex('#8d7f7d'), vein(field, 0.11) * 0.38 * gate);
+      c = mixRgb(c, hex('#3d2a2e'), vein(field, 0.022) * 0.9 * gate);
+      const twig = n.noise(u * 2.6 + wx * 2, v * 2.2 + wy * 2, FREE);
+      c = mixRgb(c, hex('#5a4448'), vein(twig, 0.016) * 0.6 * gate);
+      return c;
+    });
+    await save('stone-white', data, 1024, 1024, 80);
+  },
+
+  async 'stone-black'() {
+    const n = makeNoise(41);
+    const span = 4;
+    const data = paint(512, 512, (x, y) => {
+      const u = (x / 512) * span;
+      const v = (y / 512) * span;
+      const wx = n.fbm(u, v, span, 4) * 0.9;
+      const wy = n.fbm(u + 0.5, v + 0.25, span, 4) * 0.9;
+      const cloudy = clamp01(0.5 + n.fbm(u + wx, v + wy, span, 5) * 1.3);
+      let c = mixRgb(hex('#1a1a1c'), hex('#2b2b2d'), cloudy);
+      const line = vein(n.noise(u + wx * 1.3, v + wy * 1.3, span), 0.018);
+      c = mixRgb(c, hex('#77736d'), line * 0.45 * smooth(0.4, 0.9, cloudy));
+      return c;
+    });
+    await save('stone-black', data, 512, 512, 80);
+  },
+
+  async 'tile-grey'() {
+    const n = makeNoise(53);
+    const data = tiled(512, { span: 1.2, tile: [0.6, 0.6], grout: 0.005, groutColor: hex('#8f8d89'), seed: 21 }, (u, v, tint) => {
+      const cloudy = clamp01(0.5 + n.fbm(u * 2.4, v * 2.4, FREE, 6) * 1.2);
+      const c = mixRgb(hex('#4c4d50'), hex('#66676a'), cloudy);
+      const lift = (tint - 0.5) * 7;
+      return [c[0] + lift, c[1] + lift, c[2] + lift];
+    });
+    await save('tile-grey', data, 512, 512, 80);
+  },
+
+  async travertine() {
+    const n = makeNoise(61);
+    const data = tiled(1024, { span: 2.4, tile: [0.8, 0.4], bond: 0.5, grout: 0.005, groutColor: hex('#8b867d'), seed: 14 }, (u, v, tint) => {
+      const band = clamp01(0.5 + n.fbm(u * 0.9, v * 7, FREE, 5) * 1.1);
+      const cloudy = clamp01(0.5 + n.fbm(u * 2.2, v * 2.2, FREE, 5) * 1.1);
+      let c = mixRgb(hex('#a9a297'), hex('#c2bbaf'), band);
+      c = mixRgb(c, hex('#958f85'), cloudy * 0.4);
+      const pore = smooth(0.42, 0.6, n.noise(u * 26, v * 90, FREE)) * smooth(0.45, 0.7, band);
+      c = mixRgb(c, hex('#7d776d'), pore * 0.55);
+      const lift = (tint - 0.5) * 11;
+      return [c[0] + lift, c[1] + lift, c[2] + lift];
+    });
+    await save('travertine', data, 1024, 1024, 78);
+  },
+
+  async linen() {
+    // Neutral weave; the material colour tints it.
+    const n = makeNoise(71);
+    const threads = 96;
+    const data = paint(512, 512, (x, y) => {
+      const u = (x / 512) * threads;
+      const v = (y / 512) * threads;
+      const over = (Math.floor(u) + Math.floor(v)) % 2 === 0;
+      const warp = Math.sin((u % 1) * Math.PI);
+      const weft = Math.sin((v % 1) * Math.PI);
+      const thread = over ? warp * (0.72 + 0.28 * weft) : weft * (0.72 + 0.28 * warp);
+      const slubU = n.noise(Math.floor(u) * 0.37, (y / 512) * 8, 36, 8);
+      const slubV = n.noise((x / 512) * 8, Math.floor(v) * 0.37 + 11, 8, 36);
+      const melange = n.fbm((x / 512) * 6, (y / 512) * 6, 6, 4);
+      const value = 214 + thread * 30 + (over ? slubU : slubV) * 26 + melange * 14;
+      return [value, value - 1, value - 3];
+    });
+    await save('linen', data, 512, 512, 74);
+  },
+
+  async rug() {
+    const n = makeNoise(83);
+    const data = paint(1024, 1024, (x, y) => {
+      const u = x / 1024;
+      const v = y / 1024;
+      const drift = n.fbm(u * 5, v * 5, FREE, 4);
+      const wear = n.fbm(u * 46 + drift * 3, v * 9 + drift * 5, FREE, 4);
+      const patch = n.fbm(u * 3.2 + 4, v * 3.2 + 9, FREE, 4);
+      const lightness = smooth(-0.12, 0.2, wear + patch * 0.75);
+      let c = mixRgb(hex('#a49c91'), hex('#d3cdc3'), lightness);
+      c = mixRgb(c, hex('#8e877e'), smooth(0.12, 0.42, n.fbm(u * 60, v * 16, FREE, 3) - patch * 0.4) * 0.5);
+      const pile = n.noise(u * 260, v * 260, FREE) * 7 + Math.sin(v * 1024 * 0.9) * 3;
+      const edge = Math.min(u, v, 1 - u, 1 - v);
+      const border = smooth(0.026, 0.02, edge);
+      c = mixRgb(c, hex('#b8b0a4'), border * 0.8);
+      return [c[0] + pile, c[1] + pile, c[2] + pile];
+    });
+    await save('rug', data, 1024, 1024, 74);
+  },
+
+  async wood() {
+    // Neutral grain running along v; tinted by the material colour.
+    const n = makeNoise(97);
+    const data = paint(512, 512, (x, y) => {
+      const u = x / 512;
+      const v = y / 512;
+      const bend = n.fbm(u * 3, v * 2, 3, 3, 2) * 0.35;
+      const ring = 0.5 + 0.5 * Math.sin((u * 13 + bend * 9 + n.noise(u * 4, v, 4, 1) * 2) * Math.PI * 2);
+      const fibre = n.noise(u * 170, v * 6, 170, 6) * 0.5 + n.noise(u * 90, v * 3, 90, 3) * 0.5;
+      const value = 196 + ring * 34 + fibre * 42;
+      return [value, value * 0.985, value * 0.965];
+    });
+    await save('wood', data, 512, 512, 76);
+  },
+
+  async pavers() {
+    // Grey interlocking blocks with small white inserts, as in the forecourt photo.
+    const n = makeNoise(101);
+    const span = 2.4;
+    const size = 1024;
+    const rand = random(77);
+    const tint = Array.from({ length: 24 * 12 }, () => rand());
+    const data = paint(size, size, (x, y) => {
+      const mx = (x / size) * span;
+      const my = (y / size) * span;
+      const row = Math.floor(my / 0.1);
+      const sx = (mx + (row % 2) * 0.1) % span;
+      const column = Math.floor(sx / 0.2);
+      const lx = sx - column * 0.2;
+      const ly = my - row * 0.1;
+      const edge = Math.min(lx, 0.2 - lx, ly, 0.1 - ly);
+      const t = tint[(row % 24) * 12 + (column % 12)];
+      const speck = n.noise(mx * 70, my * 70, 168) * 9 + n.fbm(mx * 5, my * 5, 12, 4) * 16;
+      let c = mixRgb(hex('#76777a'), hex('#8a8a8a'), t);
+      c = [c[0] + speck, c[1] + speck, c[2] + speck];
+      c = mixRgb(c, hex('#55555a'), (1 - smooth(0.0015, 0.005, edge)) * 0.75);
+      const course = Math.floor(my / 0.2);
+      const dx = Math.abs(((mx + (course % 2) * 0.2) % 0.4) - 0.2);
+      const dy = Math.abs(my - (course + 0.5) * 0.2);
+      const inside = Math.max(dx, dy);
+      c = mixRgb(c, hex('#55555a'), (1 - smooth(0.049, 0.054, inside)) * 0.8);
+      return mixRgb(c, [214 + speck * 0.6, 211 + speck * 0.6, 204 + speck * 0.6], 1 - smooth(0.042, 0.047, inside));
+    });
+    await save('pavers', data, size, size, 74);
+  },
+
+  async asphalt() {
+    const n = makeNoise(113);
+    const data = paint(512, 512, (x, y) => {
+      const u = x / 512;
+      const v = y / 512;
+      const stone = n.noise(u * 128, v * 128, 128) * 20 + n.noise(u * 64, v * 64, 64) * 10;
+      const worn = n.fbm(u * 4, v * 4, 4, 5) * 26;
+      const value = 112 + stone + worn;
+      return [value, value - 1, value - 3];
+    });
+    await save('asphalt', data, 512, 512, 66);
+  },
+
+  async lawn() {
+    const n = makeNoise(127);
+    const data = paint(512, 512, (x, y) => {
+      const u = x / 512;
+      const v = y / 512;
+      const patch = clamp01(0.5 + n.fbm(u * 5, v * 5, 5, 4) * 1.3);
+      const blade = clamp01(0.5 + n.noise(u * 110, v * 60, 110, 60) * 0.9 + n.noise(u * 60, v * 128, 60, 128) * 0.5);
+      let c = mixRgb(hex('#4a5a2b'), hex('#7d8d47'), patch * 0.55 + blade * 0.45);
+      c = mixRgb(c, hex('#a39d5c'), smooth(0.62, 0.95, patch) * 0.35);
+      const shade = (blade - 0.5) * 26;
+      return [c[0] + shade, c[1] + shade, c[2] + shade * 0.7];
+    });
+    await save('lawn', data, 512, 512, 70);
+  },
+
+  async cushion() {
+    // Loose botanical print for the sofa cushions.
+    const rand = random(19);
+    const S = 512;
+    const colours = ['#b5673f', '#c98a5b', '#5d6f70', '#7c8f8d', '#4a4d4d', '#8b8f79'];
+    const leaf = (x: number, y: number, l: number, w: number, a: number, fill: string) =>
+      `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C${w} ${-l * 0.3} ${w * 0.7} ${-l * 0.8} 0 ${-l}C${-w * 0.7} ${-l * 0.8} ${-w} ${-l * 0.3} 0 0Z" fill="${fill}"/>`;
+    let shapes = '';
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const a = rand() * 360;
+      let sprig = '';
+      const count = 4 + Math.floor(rand() * 4);
+      const fill = colours[Math.floor(rand() * colours.length)];
+      for (let k = 0; k < count; k++) {
+        const side = k % 2 ? 1 : -1;
+        sprig += leaf(0, -k * 15, 28 + rand() * 12, 8 + rand() * 4, side * (38 + rand() * 18), fill);
+      }
+      sprig += leaf(0, -count * 15 + 4, 30, 8, 0, fill);
+      sprig += `<path d="M0 12V${-count * 15}" stroke="${fill}" stroke-width="2.2" fill="none"/>`;
+      for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+        if (x + ox > -90 && x + ox < S + 90 && y + oy > -90 && y + oy < S + 90) shapes += `<g transform="translate(${x + ox} ${y + oy}) rotate(${a})">${sprig}</g>`;
+      }
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}"><rect width="100%" height="100%" fill="#d8d2c6"/>${shapes}</svg>`;
+    await sharp(Buffer.from(svg)).removeAlpha().webp({ quality: 78, effort: 6 }).toFile(`${OUT}/cushion.webp`);
+  },
+
+  async foliage() {
+    await foliageAtlas();
+  },
+};
+
+/** Eight plant cells, 512 px each, in a 4 x 2 atlas with alpha. */
+async function foliageAtlas(): Promise<void> {
+  const C = 512;
+  const rand = random(404);
+  const between = (a: number, b: number) => a + rand() * (b - a);
+  const pick = <T,>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
+  const cell = (column: number, row: number, body: string) =>
+    `<svg x="${column * C}" y="${row * C}" width="${C}" height="${C}" viewBox="0 0 ${C} ${C}">${body}</svg>`;
+
+  // 0: pine. Tufts of long needles on a forked twig.
+  const pine = () => {
+    const back: string[] = [];
+    const front: string[] = [];
+    const twigs: string[] = [];
+    const tuft = (x: number, y: number, angle: number, size: number) => {
+      const needles = 74;
+      for (let i = 0; i < needles; i++) {
+        const spread = between(-1, 1);
+        const a = angle + spread * 1.5;
+        const l = size * between(0.62, 1.06) * (1 - Math.abs(spread) * 0.2);
+        const bend = between(-0.22, 0.22);
+        const x1 = x + Math.cos(a) * l;
+        const y1 = y + Math.sin(a) * l;
+        const mx = x + Math.cos(a + bend) * l * 0.55;
+        const my = y + Math.sin(a + bend) * l * 0.55;
+        const depth = rand();
+        const colour = depth < 0.35 ? pick(['#26341a', '#2f3f1e', '#34461f']) : depth < 0.75 ? pick(['#4d6229', '#59702f', '#4a5f2c']) : pick(['#7f9444', '#93a552', '#a5b163']);
+        (depth < 0.5 ? back : front).push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${colour}" stroke-width="${between(2.2, 3.6).toFixed(1)}"/>`);
+      }
+    };
+    const root = [256, 500];
+    const tips: [number, number, number, number][] = [
+      [256, 150, -1.57, 128], [150, 210, -2.35, 118], [366, 205, -0.8, 118], [96, 330, -2.9, 104], [420, 326, -0.25, 104],
+      [205, 300, -2.0, 112], [318, 296, -1.15, 112], [170, 412, -2.7, 96], [350, 410, -0.45, 96], [256, 392, -1.57, 108],
+    ];
+    for (const [x, y, a, s] of tips) {
+      twigs.push(`<path d="M${root[0]} ${root[1]}Q256 ${(y + 120).toFixed(0)} ${x} ${y}" stroke="#4a3a2b" stroke-width="7" fill="none"/>`);
+      tuft(x, y, a, s);
+    }
+    return `<g fill="none" stroke-linecap="round">${back.join('')}${twigs.join('')}${front.join('')}</g>`;
+  };
+
+  const leafPath = (l: number, w: number) => `M0 0C${w} ${-l * 0.28} ${w * 0.72} ${-l * 0.78} 0 ${-l}C${-w * 0.72} ${-l * 0.78} ${-w} ${-l * 0.28} 0 0Z`;
+  const spray = (options: { count: number; length: [number, number]; ratio: number; colours: readonly string[]; radius: number; vein: string }) => {
+    const items: { depth: number; svg: string }[] = [];
+    for (let i = 0; i < options.count; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * options.radius;
+      const x = 256 + Math.cos(a) * r;
+      const y = 256 + Math.sin(a) * r;
+      const l = between(...options.length);
+      const w = l * options.ratio * between(0.8, 1.2);
+      const angle = (Math.atan2(y - 256, x - 256) * 180) / Math.PI + 90 + between(-55, 55);
+      const depth = rand();
+      const colour = options.colours[Math.min(options.colours.length - 1, Math.floor(depth * options.colours.length))];
+      items.push({
+        depth,
+        svg: `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})"><path d="${leafPath(l, w)}" fill="${colour}"/><path d="M0 ${(-l * 0.04).toFixed(1)}V${(-l * 0.9).toFixed(1)}" stroke="${options.vein}" stroke-opacity=".45" stroke-width="1.6"/></g>`,
+      });
+    }
+    return items.sort((p, q) => p.depth - q.depth).map((item) => item.svg).join('');
+  };
+
+  const leafy = () => spray({ count: 170, length: [58, 92], ratio: 0.2, colours: ['#2b3a20', '#3a4c28', '#4c6033', '#667a43', '#8b9a62'], radius: 205, vein: '#a9b487' });
+  const shrub = () => spray({ count: 300, length: [34, 54], ratio: 0.3, colours: ['#233419', '#30471f', '#3f5b28', '#557335', '#789049'], radius: 218, vein: '#9db06e' });
+  const flower = () => {
+    const leaves = spray({ count: 170, length: [36, 58], ratio: 0.32, colours: ['#26381a', '#38501f', '#4e6a2c', '#6a8440'], radius: 214, vein: '#9db06e' });
+    let petals = '';
+    for (let i = 0; i < 46; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 190;
+      const x = 256 + Math.cos(a) * r;
+      const y = 256 + Math.sin(a) * r;
+      const s = between(15, 25);
+      const colour = pick(['#a8213a', '#c02b43', '#8e1a32', '#d0435a']);
+      for (let k = 0; k < 4; k++) petals += `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(k * 90 + between(-18, 18)).toFixed(1)})" d="${leafPath(s, s * 0.52)}" fill="${colour}"/>`;
+      petals += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#f0d9a8"/>`;
+    }
+    return leaves + petals;
+  };
+
+  // 4: palm frond, stem at the bottom.
+  const frond = () => {
+    let blades = '';
+    for (let i = 0; i < 54; i++) {
+      const t = i / 53;
+      const y = 492 - t * 452;
+      const l = (Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.12)) * 218 + 24) * between(0.92, 1.06);
+      for (const side of [-1, 1]) {
+        const angle = side * (72 - t * 46 + between(-5, 5));
+        const colour = pick(['#3b4c22', '#4c602b', '#5f7436', '#758a45']);
+        blades += `<path transform="translate(256 ${y.toFixed(1)}) rotate(${angle.toFixed(1)})" d="${leafPath(l, 7.5)}" fill="${colour}"/>`;
+      }
+    }
+    return `${blades}<path d="M256 508V40" stroke="#8b8a4c" stroke-width="7" stroke-linecap="round"/>`;
+  };
+
+  // 5: elephant ear.
+  const ear = () => {
+    const outline = 'M256 18C330 70 452 190 446 322C442 412 380 470 318 478C290 480 270 452 256 420C242 452 222 480 194 478C132 470 70 412 66 322C60 190 182 70 256 18Z';
+    let ribs = '';
+    for (let i = 0; i < 9; i++) {
+      const y = 380 - i * 36;
+      const reach = 180 * Math.sin(Math.PI * (0.22 + i * 0.076)) + 10;
+      for (const side of [-1, 1]) ribs += `<path d="M256 ${y}Q${256 + side * reach * 0.5} ${y - 10} ${256 + side * reach} ${y - 62 + i * 3}" stroke="#9fb56a" stroke-opacity=".7" stroke-width="4" fill="none"/>`;
+    }
+    return `<defs><linearGradient id="ear" x1="0" x2="1"><stop offset="0" stop-color="#3f5a25"/><stop offset=".48" stop-color="#5d7a35"/><stop offset=".52" stop-color="#4b6a2b"/><stop offset="1" stop-color="#38521f"/></linearGradient></defs>
+      <clipPath id="leaf"><path d="${outline}"/></clipPath><path d="${outline}" fill="url(#ear)"/><g clip-path="url(#leaf)">${ribs}</g><path d="M256 430V36" stroke="#b5c67f" stroke-width="7"/>`;
+  };
+
+  // 6: strap leaves growing from the bottom edge.
+  const strap = () => {
+    let blades = '';
+    for (let i = 0; i < 46; i++) {
+      const lean = between(-1, 1);
+      const h = between(260, 470) * (1 - Math.abs(lean) * 0.32);
+      const x0 = 256 + lean * 46;
+      const x1 = 256 + lean * 236;
+      const w = between(8, 14);
+      const colour = pick(['#33461f', '#42592a', '#567038', '#738b4b']);
+      blades += `<path d="M${(x0 - w).toFixed(1)} 512Q${(x0 + (x1 - x0) * 0.2 - w).toFixed(1)} ${(512 - h * 0.7).toFixed(1)} ${x1.toFixed(1)} ${(512 - h).toFixed(1)}Q${(x0 + (x1 - x0) * 0.2 + w).toFixed(1)} ${(512 - h * 0.62).toFixed(1)} ${(x0 + w).toFixed(1)} 512Z" fill="${colour}"/>`;
+    }
+    return blades;
+  };
+
+  // 7: cypress, dense upright scales.
+  const cypress = () => {
+    const items: string[] = [];
+    for (let i = 0; i < 620; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 214;
+      const x = 256 + Math.cos(a) * r;
+      const y = 270 + Math.sin(a) * r;
+      const l = between(34, 66);
+      const angle = between(-32, 32);
+      const depth = i / 620;
+      const colour = depth < 0.4 ? pick(['#1c2a18', '#22331c']) : depth < 0.8 ? pick(['#2d4224', '#364d29']) : pick(['#4a6334', '#587140']);
+      items.push(`<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})" d="${leafPath(l, l * 0.13)}" fill="${colour}"/>`);
+    }
+    return items.join('');
+  };
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${C * 4}" height="${C * 2}">
+    ${cell(0, 0, pine())}${cell(1, 0, leafy())}${cell(2, 0, shrub())}${cell(3, 0, flower())}
+    ${cell(0, 1, frond())}${cell(1, 1, ear())}${cell(2, 1, strap())}${cell(3, 1, cypress())}</svg>`;
+  const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+  // Fill transparent texels with the average colour of their cell so mipmaps stay green at the edges.
+  for (let row = 0; row < 2; row++) {
+    for (let column = 0; column < 4; column++) {
+      const sum = [0, 0, 0];
+      let weight = 0;
+      const each = (fn: (i: number) => void) => {
+        for (let y = row * C; y < (row + 1) * C; y++) for (let x = column * C; x < (column + 1) * C; x++) fn((y * info.width + x) * 4);
+      };
+      each((i) => {
+        const a = data[i + 3];
+        if (a < 200) return;
+        sum[0] += data[i];
+        sum[1] += data[i + 1];
+        sum[2] += data[i + 2];
+        weight++;
+      });
+      const mean = sum.map((s) => s / Math.max(1, weight));
+      each((i) => {
+        const a = data[i + 3] / 255;
+        if (a > 0.98) return;
+        for (let k = 0; k < 3; k++) data[i + k] = Math.round(a < 0.02 ? mean[k] : mix(mean[k], data[i + k], a));
+      });
+    }
+  }
+  await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .webp({ quality: 80, alphaQuality: 80, effort: 6, exact: true } as WebpOptions)
+    .toFile(`${OUT}/foliage.webp`);
+}
+
+await mkdir(OUT, { recursive: true });
+const wanted = process.argv.slice(2);
+for (const [name, build] of Object.entries(textures)) {
+  if (wanted.length && !wanted.includes(name)) continue;
+  const start = performance.now();
+  await build();
+  const { size } = await stat(`${OUT}/${name}.webp`);
+  console.log(`${name.padEnd(14)} ${(size / 1024).toFixed(0).padStart(5)} KB  ${((performance.now() - start) / 1000).toFixed(1)} s`);
+}
