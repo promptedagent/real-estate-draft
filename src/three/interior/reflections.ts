@@ -18,6 +18,7 @@ import {
   Vector4,
   WebGLCubeRenderTarget,
   WebGLRenderTarget,
+  type Box3,
   type BufferGeometry,
   type Camera,
   type Texture,
@@ -56,9 +57,9 @@ export class MirrorView {
   private readonly clip = new Vector4();
   private readonly q = new Vector4();
 
-  constructor(layer: number, mipmaps: boolean) {
+  constructor(layer: number, mipmaps: boolean, samples = 0) {
     this.camera.layers.set(layer);
-    this.target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 0 });
+    this.target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples });
     this.target.texture.generateMipmaps = mipmaps;
     this.target.texture.minFilter = mipmaps ? LinearMipmapLinearFilter : LinearFilter;
   }
@@ -67,7 +68,8 @@ export class MirrorView {
     return this.target.texture;
   }
 
-  render(gl: WebGLRenderer, scene: Scene, camera: Camera, point: Vector3, normal: Vector3, width: number, height: number): void {
+  /** `extent` is the space the mirror takes up. Only the part of the picture that it covers is drawn then. */
+  render(gl: WebGLRenderer, scene: Scene, camera: Camera, point: Vector3, normal: Vector3, width: number, height: number, extent?: Box3): void {
     const v = this.camera;
     const [w, h] = [Math.max(4, Math.round(width)), Math.max(4, Math.round(height))];
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
@@ -81,6 +83,7 @@ export class MirrorView {
     v.updateMatrixWorld();
     v.projectionMatrix.copy(camera.projectionMatrix);
     this.matrix.copy(BIAS).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
+    this.target.scissorTest = extent !== undefined && this.frameTo(extent, w, h);
 
     // Slanted near plane that cuts away everything behind the mirror (Lengyel 2005).
     // It lies a little in front, so the mirror never hides its own view.
@@ -101,6 +104,21 @@ export class MirrorView {
       gl.setRenderTarget(this.target);
       gl.render(scene, v);
     });
+  }
+
+  /** Limits drawing to the picture of a box. False when part of it lies behind the camera. */
+  private frameTo(box: Box3, w: number, h: number): boolean {
+    let [x0, y0, x1, y1] = [1, 1, 0, 0];
+    for (let i = 0; i < 8; i++) {
+      const p = this.q.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1).applyMatrix4(this.matrix);
+      if (p.w < 0.05) return false;
+      [x0, y0] = [Math.min(x0, p.x / p.w), Math.min(y0, p.y / p.w)];
+      [x1, y1] = [Math.max(x1, p.x / p.w), Math.max(y1, p.y / p.w)];
+    }
+    // Two pixels more on every side for filtering.
+    const [left, bottom] = [Math.max(0, Math.floor(x0 * w) - 2), Math.max(0, Math.floor(y0 * h) - 2)];
+    this.target.scissor.set(left, bottom, Math.max(1, Math.min(w, Math.ceil(x1 * w) + 2) - left), Math.max(1, Math.min(h, Math.ceil(y1 * h) + 2) - bottom));
+    return true;
   }
 
   dispose(): void {

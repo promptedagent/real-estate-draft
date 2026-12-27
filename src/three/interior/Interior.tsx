@@ -5,6 +5,7 @@ import { tour } from '../../config/index.ts';
 import { useApp } from '../../state/store.ts';
 import { interiorAssets, type InteriorAssets } from '../assets.ts';
 import { rig } from '../camera/rig.ts';
+import { rayBox } from '../exterior/massing.ts';
 import { geometryFrom } from '../geometry/MeshBuilder.ts';
 import { blank, blankCube, createInteriorMaterials, interiorUniforms as shared, type InteriorTextures } from '../materials/interior.ts';
 import { ORDER } from '../order.ts';
@@ -13,7 +14,7 @@ import { stage } from '../stage.ts';
 import { INTERIOR_PARTS, type MirrorPlane } from './kit.ts';
 import { atlasParts, vertexParts } from './lightmap.ts';
 import { APARTMENT } from './place.ts';
-import { roomAt, ROOMS, type Rect } from './plan.ts';
+import { roomAt, ROOMS, solids, WALLS, type Rect } from './plan.ts';
 import { LAYER, MirrorView, renderSunMap, RoomView } from './reflections.ts';
 
 /** Edge of the pictures that blurred reflections read from, in pixels. */
@@ -23,11 +24,21 @@ const UP = new Vector3(0, 1, 0);
 const sight = new Frustum();
 const toClip = new Matrix4();
 const bounds = new Box3();
+const SOLID = WALLS.flatMap(solids);
 
 interface Model {
   group: Group;
   shade: BufferGeometry[];
   mirrors: readonly MirrorPlane[];
+}
+
+/** Whether some part of a mirror can be seen from a place in the apartment without looking through a wall. */
+function inSight(x: number, z: number, m: MirrorPlane): boolean {
+  for (let i = 0; i <= 8; i++) {
+    const way = { x: m.min[0] + ((m.max[0] - m.min[0]) * i) / 8 - x, y: 0, z: m.min[2] + ((m.max[2] - m.min[2]) * i) / 8 - z };
+    if (!SOLID.some(([x0, z0, x1, z1]) => rayBox({ x, y: 0, z }, way, [x0, -1, z0], [x1, 1, z1]) < 0.995)) return true;
+  }
+  return false;
 }
 
 function createModel(assets: InteriorAssets): Model {
@@ -126,7 +137,7 @@ export default function Interior() {
   const quality = useApp((s) => s.quality);
   const assets = use(interiorAssets());
   const model = useMemo(() => createModel(assets), [assets]);
-  const views = useMemo(() => ({ floor: new MirrorView(LAYER.floorView, true), glass: new MirrorView(LAYER.roomView, false), rooms: [new RoomView(ROOM_PICTURE), new RoomView(ROOM_PICTURE)] as const }), []);
+  const views = useMemo(() => ({ floor: new MirrorView(LAYER.floorView, true), glass: new MirrorView(LAYER.roomView, false, 4), rooms: [new RoomView(ROOM_PICTURE), new RoomView(ROOM_PICTURE)] as const }), []);
   const state = useRef({ room: '', night: -1, turn: 0, fade: 1 });
 
   useEffect(() => {
@@ -222,7 +233,7 @@ export default function Interior() {
 
     // Looking glass in the picture that is nearest to the visitor and faces them.
     let best: MirrorPlane | null = null;
-    let near = 7;
+    let near = 9;
     sight.setFromProjectionMatrix(toClip.multiplyMatrices(root.camera.projectionMatrix, root.camera.matrixWorldInverse));
     for (const m of mirrors) {
       bounds.min.set(...m.min).add(PLACE);
@@ -232,7 +243,7 @@ export default function Interior() {
       const front = p[0] * m.normal[0] + p[1] * m.normal[1] + p[2] * m.normal[2] - (m.point[0] * m.normal[0] + m.point[1] * m.normal[1] + m.point[2] * m.normal[2]);
       if (front < 0.02) continue;
       const gap = Math.hypot(...[0, 1, 2].map((k) => Math.max(m.min[k] - p[k], 0, p[k] - m.max[k])));
-      if (gap < near) {
+      if (gap < near && inSight(p[0], p[2], m)) {
         near = gap;
         best = m;
       }
@@ -240,7 +251,9 @@ export default function Interior() {
     if (best) {
       // Other mirrors in the picture must not read the texture that is being drawn.
       shared.uMirrorView.value = blank;
-      views.glass.render(gl, scene, root.camera, new Vector3(...best.point).add(PLACE), new Vector3(...best.normal), width, height);
+      bounds.min.set(...best.min).add(PLACE);
+      bounds.max.set(...best.max).add(PLACE);
+      views.glass.render(gl, scene, root.camera, new Vector3(...best.point).add(PLACE), new Vector3(...best.normal), width, height, bounds);
       shared.uMirrorView.value = views.glass.texture;
       shared.uMirrorMatrix.value.copy(views.glass.matrix);
     }

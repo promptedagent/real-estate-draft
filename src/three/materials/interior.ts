@@ -260,9 +260,13 @@ void main() {
   if (!gl_FrontFacing) discard;
   vec4 at = uMirrorMatrix * vec4(vWorldP, 1.0);
   vec3 seen = textureLod(uMirrorView, at.xy / at.w, 0.0).rgb;
-  if (abs(vFinish.y - uMirrorId) > 0.5) seen = roomView(reflect(eye, n), 0.0);
-  // Seen from above it can only show the floor in front of it.
-  if (uInside < 0.5) seen = mix(vec3(0.60, 0.55, 0.48), vec3(0.16, 0.12, 0.09), uNight);
+  if (abs(vFinish.y - uMirrorId) > 0.5) {
+    // Only the room around the visitor is known. A mirror elsewhere gets the tone of a light wall or floor.
+    bool here = uInside > 0.5 && all(greaterThan(vWorldP, uBoxMinA - 0.1)) && all(lessThan(vWorldP, uBoxMaxA + 0.1));
+    vec3 r = reflect(eye, n);
+    vec3 tone = mix(vec3(0.60, 0.55, 0.48), vec3(0.16, 0.12, 0.09), uNight) * (0.8 + 0.5 * smoothstep(-0.3, 0.2, r.y));
+    seen = here ? roomView(r, 0.0) : tone;
+  }
   finish(seen * vTint, 1.0);
 
   #else
