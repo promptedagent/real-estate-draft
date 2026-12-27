@@ -18,7 +18,8 @@ The journey is complete and works in the production build: page, opening flight,
 - `npm test`: configuration, texts, routes, collisions, geometry, age of the stored light.
 - `npm run e2e`: the production build in headless Edge with real mouse, keyboard and touch input. Every floor, every room, form, fullscreen, lost graphics context, links, interrupted flights, resizing in flight, console errors, outside requests, overflow in both languages.
 - GPU time per frame at 1440x900 on the integrated Radeon of the build machine, high quality: 8 to 12 ms per view.
-- Frame rates of a visible browser window were not measured. Headless Edge caps its frame rate, so its frame intervals say nothing.
+- Frame intervals in a visible Edge window (1275x679 at 150 % scaling, same machine): median 16.7 to 20.2 ms in every scene, 50 to 60 frames a second. Single long frames: up to 424 ms at the first click on "Explore" with an empty browser profile, about 120 ms with a used one, 55 to 138 ms at the first opening of a floor. Headless Edge caps its frame rate, so its intervals say nothing.
+- A clean clone installs with `npm ci`, passes the tests and builds a `dist` that is identical byte by byte.
 
 ## Architecture decisions
 - One continuous world. The apartment stands inside floor 3 of the building, so the flight in needs no cut and the windows show the real surroundings.

@@ -142,7 +142,8 @@ The apartment stands inside floor 3 of the building, so the flight in is one con
 
 - Sides that no photograph shows are assumptions, see the table above.
 - One apartment can be walked through. Doors stand open and furniture does not move.
-- Detail drops by itself when frames take too long: fewer pixels, then no mirror reflections. It has been measured on one laptop with integrated Radeon graphics, not on real phones.
+- Speed was measured on one laptop (Ryzen 5 5600H, integrated Radeon, Edge window of 1275x679 at 150 % scaling): 50 to 60 frames a second in every scene. Single frames take longer: up to 0.4 s once at the first click on "Explore" in a browser that has never opened the site, about 0.1 s when a floor opens for the first time. Real phones were not measured.
+- Detail drops by itself when frames take too long: fewer pixels, then no mirror reflections.
 - Checked in Edge only. Firefox, Safari and Chrome on phones still need a look.
 - The fullscreen button is hidden where a browser offers no fullscreen for pages, as on iPhones.
 - Turkish texts should be read by a native speaker before a client sees them.
