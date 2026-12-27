@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { Color, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { useApp, type Quality } from '../../state/store.ts';
 import { random } from '../geometry/MeshBuilder.ts';
-import { createGlimMaterial, type SiteMaterials } from '../materials/site.ts';
+import { createGlimMaterial, createHaloMaterial, type SiteMaterials } from '../materials/site.ts';
 import { ORDER } from '../order.ts';
 import { stage } from '../stage.ts';
 import { shadeParts, type Baked } from './model.ts';
@@ -13,6 +13,7 @@ import { SITE_PARTS, type Site as SiteModel } from './siteGeometry.ts';
 const UP = new Vector3(0, 1, 0);
 /** Share of the filling plants that is drawn. */
 const FILL: Record<Quality, number> = { high: 1, medium: 0.5, low: 0.12 };
+const MEADOW = new Color().setRGB(0.70, 0.74, 0.72);
 /** Low plants whose shadows are too small to matter. */
 const FLAT = new Set<PlantKind>(['strap', 'grass', 'lavender', 'agave']);
 
@@ -50,7 +51,9 @@ export function Site({ site, materials, shade }: { site: SiteModel; materials: S
       items.forEach((p, i) => {
         matrix.compose(new Vector3(p.x, p.y, p.z), turn.setFromAxisAngle(UP, p.turn), new Vector3(p.scale, p.scale * (0.9 + rand() * 0.2), p.scale));
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, tint.setRGB(0.95 + rand() * 0.35, 0.95 + rand() * 0.3, 0.85 + rand() * 0.25));
+        tint.setRGB(0.95 + rand() * 0.35, 0.95 + rand() * 0.3, 0.85 + rand() * 0.25);
+        // Wild grass stays close to the colour of the ground it grows from.
+        mesh.setColorAt(i, kind === 'grass' ? tint.multiply(MEADOW) : tint);
       });
       mesh.name = `plant-${kind}`;
       mesh.castShadow = mesh.receiveShadow = !FLAT.has(kind);
@@ -66,8 +69,14 @@ export function Site({ site, materials, shade }: { site: SiteModel; materials: S
     pools.name = 'glims';
     pools.renderOrder = ORDER.shades;
     pools.computeBoundingSphere();
-    root.add(pools);
-    return { group: root, plants: planted, glims: pools };
+    const halos = new InstancedMesh(new PlaneGeometry(2, 2), createHaloMaterial(), site.halos.length);
+    site.halos.forEach(([x, y, z], i) => halos.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
+    halos.name = 'halos';
+    halos.renderOrder = ORDER.shades;
+    halos.frustumCulled = false;
+    const lights = new Group().add(pools, halos);
+    root.add(lights);
+    return { group: root, plants: planted, glims: lights };
   }, [site, materials, shade]);
 
   useEffect(() => {

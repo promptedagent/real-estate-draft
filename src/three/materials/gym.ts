@@ -1,6 +1,6 @@
 import { MeshStandardMaterial, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { gymLines, type GymSpace } from '../exterior/gym.ts';
-import { atmosphereUniforms, REFLECTION_GLSL, SKY_GLSL } from './atmosphere.ts';
+import { atmosphereUniforms, SKY_GLSL } from './atmosphere.ts';
 import { patchMaterial } from './patch.ts';
 
 /** The fitness room is lit by three long lines on its ceiling, worked out instead of real lights. */
@@ -50,7 +50,10 @@ export function createGymMaterial(space: GymSpace): MeshStandardMaterial {
   });
 }
 
-/** What the mirrors show behind the windows: the street side of the sky, turned around. */
+/**
+ * What the mirrors show behind the windows: terrace, planting and forecourt up to the trees
+ * along the street, worked out on the ground plane, and the sky above them.
+ */
 export const createGymView = (): ShaderMaterial =>
   new ShaderMaterial({
     uniforms: atmosphereUniforms,
@@ -64,11 +67,32 @@ export const createGymView = (): ShaderMaterial =>
     `,
     fragmentShader: /* glsl */ `
       ${SKY_GLSL}
-      ${REFLECTION_GLSL}
       varying vec3 vP;
+      float speck(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
+        return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+      }
       void main() {
         vec3 d = normalize(vP - cameraPosition);
-        gl_FragColor = vec4(mirrorSky(vec3(d.x, d.y, -d.z)), 1.0);
+        float bearing = d.x / max(-d.z, 0.05);
+        float trees = 0.085 + 0.030 * sin(bearing * 17.0) + 0.022 * sin(bearing * 41.0 + 1.3) + 0.012 * sin(bearing * 97.0);
+        vec2 at = vec2(bearing, d.y);
+        float dapple = speck(at * 34.0) * 0.45 + speck(at * 90.0) * 0.35 + speck(at * 210.0) * 0.2;
+        vec3 leaves = mix(mix(vec3(0.13, 0.15, 0.06), vec3(0.40, 0.36, 0.14), dapple), mix(vec3(0.010, 0.016, 0.022), vec3(0.05, 0.045, 0.035), dapple), uNight);
+        // Low sun outside is far brighter than the room, at night the lamps of the forecourt remain.
+        vec3 color = mix(leaves, skyColor(normalize(vec3(d.x, max(d.y, 0.02), -d.z))), smoothstep(-0.008, 0.012, d.y - trees));
+        if (d.y < -0.004) {
+          float far = vP.y * -d.z / -d.y;
+          vec3 paving = mix(vec3(0.46, 0.38, 0.31), vec3(0.075, 0.060, 0.050), uNight);
+          vec3 deck = mix(vec3(0.50, 0.31, 0.17), vec3(0.14, 0.080, 0.042), uNight);
+          vec3 ground = mix(deck, leaves * 1.1, smoothstep(4.7, 5.1, far));
+          ground = mix(ground, paving, smoothstep(6.3, 6.7, far));
+          color = mix(ground, leaves, smoothstep(15.0, 24.0, far));
+        }
+        gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

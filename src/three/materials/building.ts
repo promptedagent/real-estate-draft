@@ -111,6 +111,14 @@ export function floorDepthMaterial(floors: FloorState, side: Side = FrontSide): 
   return material;
 }
 
+/** 1 inside a rectangle, with an edge as wide as a pixel. */
+export const SHAPES_GLSL = /* glsl */ `
+float shape(vec2 p, vec2 lo, vec2 hi, vec2 soft) {
+  vec2 s = smoothstep(lo - soft, lo + soft, p) * (1.0 - smoothstep(hi - soft, hi + soft, p));
+  return s.x * s.y;
+}
+`;
+
 /**
  * Windows. Each pane hides a small room worked out by ray against its own box, with
  * sheer curtains or blinds in front. Rooms light up one by one when night falls.
@@ -164,15 +172,51 @@ const PANE_ALBEDO = /* glsl */ `
 
   vec3 surface = vec3(0.62, 0.59, 0.54);
   if (hit == t.y) surface = dir.y < 0.0 ? vec3(0.50, 0.48, 0.45) : vec3(0.74, 0.73, 0.70);
-  // A low dark shape against the back wall reads as furniture.
-  if (hit == t.z && p.y < 0.55 + r2 * 0.4 && abs(p.x - size.x * (0.3 + 0.4 * r3)) < 0.75) surface *= 0.42;
+  // Furniture as flat shapes: a picture or shelves on the back wall, a sofa or a bed and a lamp in front.
+  vec2 soft = fwidth(vAt) * 1.3 + 0.004;
+  float spot = size.x * (0.34 + 0.32 * r3);
+  float warm = 0.0;
+  vec3 cover3 = r1 < 0.33 ? vec3(0.30, 0.27, 0.24) : r1 < 0.66 ? vec3(0.46, 0.42, 0.37) : vec3(0.24, 0.29, 0.28);
+  if (hit == t.z) {
+    if (r2 < 0.66) {
+      vec2 half2 = vec2(0.36 + 0.28 * r1, 0.28 + 0.12 * r3);
+      surface = mix(surface, vec3(0.12, 0.11, 0.10), shape(p.xy, vec2(spot, 1.66) - half2, vec2(spot, 1.66) + half2, soft));
+      vec3 art = mix(vec3(0.70, 0.62, 0.50), r3 < 0.5 ? vec3(0.50, 0.27, 0.16) : vec3(0.24, 0.34, 0.36), step(p.y, 1.58 + 0.12 * sin(p.x * 5.0 + r1 * 9.0)));
+      surface = mix(surface, art, shape(p.xy, vec2(spot, 1.66) - half2 + 0.035, vec2(spot, 1.66) + half2 - 0.035, soft));
+    } else {
+      float unit = shape(p.xy, vec2(spot - 1.0, 0.0), vec2(spot + 1.0, 2.15), soft);
+      vec2 bay = fract(vec2((p.x - spot) * 1.5, p.y * 2.35));
+      float board = max(step(0.94, bay.x), step(0.92, bay.y));
+      float book = step(bay.y, 0.30 + 0.5 * hash1(floor(p.x * 11.0) + floor(p.y * 2.35) * 7.0 + seed));
+      vec3 spine = mix(vec3(0.55, 0.42, 0.30), vec3(0.22, 0.26, 0.28), hash1(floor(p.x * 11.0) * 3.1 + seed));
+      surface = mix(surface, mix(mix(vec3(0.20, 0.15, 0.11), spine, book), vec3(0.40, 0.28, 0.18), board), unit);
+    }
+  }
+  float front = -2.75 / dir.z;
+  if (front < hit) {
+    vec2 f = origin.xy + dir.xy * front;
+    float bed = step(0.5, fract(r2 * 7.0));
+    float wide = mix(1.05, 0.88, bed);
+    float seat = shape(f, vec2(spot - wide, 0.07), vec2(spot + wide, mix(0.44, 0.56, bed)), soft);
+    float back = shape(f, vec2(spot - wide, 0.30), vec2(spot + wide, mix(0.86, 1.16, bed)), soft);
+    float pillows = shape(vec2(abs(f.x - spot), f.y), vec2(0.10, mix(0.42, 0.52, bed)), vec2(mix(0.52, 0.78, bed), mix(0.70, 0.82, bed)), soft);
+    surface = mix(surface, cover3 * 0.72, back);
+    surface = mix(surface, mix(cover3, vec3(0.72, 0.69, 0.64), bed), seat);
+    surface = mix(surface, mix(vec3(0.62, 0.36, 0.18), vec3(0.80, 0.77, 0.71), bed), pillows);
+    float at = spot + (r3 < 0.5 ? -1.0 : 1.0) * (wide + 0.34);
+    float top = mix(1.70, 1.02, bed);
+    surface = mix(surface, vec3(0.10, 0.09, 0.08), shape(f, vec2(at - 0.02, 0.0), vec2(at + 0.02, top - 0.26), soft));
+    warm = shape(f, vec2(at - 0.19, top - 0.30), vec2(at + 0.19, top), soft);
+    surface = mix(surface, vec3(0.86, 0.78, 0.64), warm);
+    if (max(back, seat) > 0.5) p = vec3(f, -2.75);
+  }
   float daylight = mix(0.42, 0.10, sqrt(deep));
   vec3 room = surface * daylight;
 
   float lampX = size.x * 0.5;
   float pool = exp(-distance(p, vec3(lampX, 2.5, -1.7)) * 0.62);
   vec3 lamp = mix(vec3(1.0, 0.54, 0.21), vec3(1.0, 0.68, 0.36), r2);
-  vec3 lit = surface * lamp * (0.24 + 2.1 * pool);
+  vec3 lit = surface * lamp * (0.24 + 2.1 * pool) + lamp * warm * 1.1;
 
   // Curtains hang from both sides; most rooms have them drawn, some stand open.
   float drawn = r1 < 0.46 ? 0.5 : (r1 < 0.74 ? 0.24 + 0.2 * r2 : 0.03 + 0.1 * r3);
@@ -284,7 +328,7 @@ export function createBuildingMaterials(textures: BuildingTextures, floors: Floo
       ...open,
       vertexHead: `${open.vertexHead}${PANE_VERTEX_HEAD}`,
       vertexBody: `${open.vertexBody}${PANE_VERTEX_BODY}`,
-      fragmentHead: `${open.fragmentHead}${REFLECTION_GLSL}${PANE_FRAGMENT_HEAD}`,
+      fragmentHead: `${open.fragmentHead}${REFLECTION_GLSL}${SHAPES_GLSL}${PANE_FRAGMENT_HEAD}`,
       occlusion: 'mix(vOpen, 1.0, 0.35)',
       albedo: PANE_ALBEDO,
       emissive: 'totalEmissiveRadiance += paneGlow;',

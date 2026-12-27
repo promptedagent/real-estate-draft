@@ -33,11 +33,14 @@ export function furnishBalconies(decor: MeshBuilder, building: BuildingConfig, m
     pots.push({ kind, x, y: y + h - 0.04, z, scale: size, turn: rand() * 6.3, storey });
   };
   const boxed = (x: number, z: number, y: number, storey: number, w: number, d: number, h: number, kinds: readonly PlantKind[], turn = 0) => {
-    frame.at(x, y, z, turn, () => trough(paint, w, d, h, pick(POTS)));
+    // Hanging flowers need a box that stands out from the white wall.
+    const hanging = kinds.length === 1;
+    const colour = pick(POTS);
+    frame.at(x, y, z, turn, () => trough(paint, w, d, h, hanging && colour !== 'charcoal' ? 'terracotta' : colour));
     const count = Math.max(2, Math.round(w / 0.42));
     for (let i = 0; i < count; i++) {
       const s = ((i + 0.5) / count - 0.5) * (w - 0.1);
-      pots.push({ kind: pick(kinds), x: x + Math.cos(turn) * s, y: y + h - 0.08, z: z - Math.sin(turn) * s, scale: 0.5 + rand() * 0.24, turn: rand() * 6.3, storey });
+      pots.push({ kind: pick(kinds), x: x + Math.cos(turn) * s, y: y + h - (hanging ? 0.02 : 0.08), z: z - Math.sin(turn) * s, scale: 0.5 + rand() * 0.24, turn: rand() * 6.3, storey });
     }
   };
 
@@ -47,10 +50,13 @@ export function furnishBalconies(decor: MeshBuilder, building: BuildingConfig, m
     const at = (dx: number, dz: number, turn: number, fn: () => void) => frame.at(x + dx * out, y, z + dz * out, turn + (out > 0 ? 0 : Math.PI), fn);
     const cloth = pick(CLOTHS);
     if (roll < 0.34) {
-      at(0, 0.62, 0, () => table(paint, 0.29));
-      at(-0.72, 0.58, 0.9, () => chair(paint, cloth));
-      at(0.72, 0.58, -0.9, () => chair(paint, cloth));
-      if (rand() < 0.5) potted('olive', x + (width / 2 - 0.4) * out, z + 0.5 * out, y, storey, 0.3 + rand() * 0.1, 0.2, 0.38);
+      // A tree keeps its crown clear of the screen to the neighbours, the table makes room for it.
+      const tree = rand() < 0.5;
+      const aside = tree ? -0.4 : 0;
+      at(aside, 0.62, 0, () => table(paint, 0.29));
+      at(aside - 0.72, 0.58, 0.9, () => chair(paint, cloth));
+      at(aside + 0.72, 0.58, -0.9, () => chair(paint, cloth));
+      if (tree) potted('olive', x + (width / 2 - 0.82) * out, z + 0.62 * out, y, storey, 0.27 + rand() * 0.07, 0.2, 0.38);
     } else if (roll < 0.52) {
       at(-0.3, 0.52, 0, () => sofa(paint, 1.5, cloth));
       at(0.85, 0.6, 0, () => table(paint, 0.22, 0.44));
@@ -58,7 +64,7 @@ export function furnishBalconies(decor: MeshBuilder, building: BuildingConfig, m
       boxed(x, z + 0.86 * out, y, storey, Math.min(width - 0.8, 1.9), 0.28, 0.36, rand() < 0.16 ? ['bougainvillea'] : ['shrub', 'strap', 'flowers', 'lavender']);
       if (rand() < 0.4) at(0.2, 0.42, 0.3, () => chair(paint, cloth));
     } else if (roll < 0.9) {
-      potted(rand() < 0.5 ? 'olive' : 'ear', x - (width / 2 - 0.45) * out, z + 0.6 * out, y, storey, 0.34 + rand() * 0.12, 0.22, 0.4);
+      potted(rand() < 0.5 ? 'olive' : 'ear', x - (width / 2 - 0.92) * out, z + 0.62 * out, y, storey, 0.32 + rand() * 0.1, 0.22, 0.4);
     }
   };
 

@@ -1,7 +1,7 @@
 import type { Frame, MeshBuilder } from '../geometry/MeshBuilder.ts';
 import { FACE } from '../geometry/MeshBuilder.ts';
 import type { PlantKind } from './plants.ts';
-import { bench, car, chair, pot, table, trough, type Paint, type PaintName } from './props.ts';
+import { bench, car, chair, lampPost, pot, table, trough, type Paint, type PaintName } from './props.ts';
 import { landHeight } from './world.ts';
 
 // Gardens, paths and small things around the block. The planting is invented; it leaves the
@@ -20,9 +20,13 @@ export interface Tools {
   filler: (fn: () => void) => void;
   /** Soft light on the ground at night. */
   glim: (x: number, z: number, reach: number, y?: number) => void;
+  /** Glow around a lamp. */
+  halo: (x: number, y: number, z: number) => void;
 }
 
 const LAND = -0.22;
+/** Middle of each pair of sunbeds beside the pool. */
+export const SUNBEDS = [-28.4, -23.8, -19.2, -14.6] as const;
 
 export function buildGardens(t: Tools): void {
   forecourt(t);
@@ -160,7 +164,7 @@ function gymTerrace(t: Tools): void {
 }
 
 /** Trees, parked cars and a crossing. */
-function street({ paint, frame, plant, rand, parts, glim }: Tools): void {
+function street({ paint, frame, plant, rand, parts, glim, halo }: Tools): void {
   const pit = (x: number, z: number, scale: number) => {
     paint('charcoal').box(x - 0.72, -0.02, z - 0.72, x + 0.72, 0.012, z + 0.72, { skip: FACE.ny });
     paint('mulch').rect([x - 0.6, 0.02, z + 0.6], [1.2, 0, 0], [0, 0, -1.2]);
@@ -168,14 +172,15 @@ function street({ paint, frame, plant, rand, parts, glim }: Tools): void {
   };
   for (const x of [-44, -55, -66, -78, -91, -105, -120, 39, 50, 61, 73, 86, 100, 115]) pit(x, 29.5, 0.95 + rand() * 0.22);
   for (const x of [-30, -41, -52, -63, -75, -88, -102, -118, 47, 58, 69, 81, 95, 110]) pit(x, 42.1, 0.95 + rand() * 0.22);
+  // The avenue goes on into the haze.
+  for (const x of [-136, -153, -171, -190, -210, -232, 132, 149, 167, 186, 206]) for (const z of [29.5, 42.1]) plant('tree', x + (rand() - 0.5) * 3, z, 0.95 + rand() * 0.3, 0);
   const cars: [number, number, PaintName, number][] = [[-71, 32.4, 'carWhite', 0], [-61.5, 32.4, 'carSand', 0], [-49.5, 32.4, 'carBlack', 0], [45, 32.4, 'carGrey', 0], [54.5, 32.4, 'carWhite', 0], [79, 32.4, 'carBlack', 0], [-36, 39.3, 'carWhite', Math.PI], [64, 39.3, 'carSand', Math.PI]];
   for (const [x, z, colour, turn] of cars) frame.at(x, -0.15, z, turn, () => car(paint, colour));
   for (let i = 0; i < 9; i++) paint('line').rect([0.6, -0.136, 32.35 + i * 0.95], [3.2, 0, 0], [0, 0, -0.5]);
   for (const [x, z] of [[-60, 29.3], [58, 29.3], [-47, 42.6], [42, 42.6]]) {
-    paint('black').box(x - 0.045, 0, z - 0.045, x + 0.045, 5.3, z + 0.045, { skip: FACE.ny });
     const out = z > 36 ? -1 : 1;
-    paint('black').box(x - 0.09, 5.2, Math.min(z, z + out * 0.66), x + 0.09, 5.29, Math.max(z, z + out * 0.66));
-    parts.lamp.rect([x - 0.07, 5.194, z + out * 0.38 - 0.24], [0.14, 0, 0], [0, 0, 0.48]);
+    lampPost(paint, parts.lamp, x, z, 5.2, out);
+    halo(x, 5.2, z + out * 0.33);
     glim(x, z + out * 0.4, 7);
   }
 }
@@ -295,9 +300,9 @@ function rearGarden(t: Tools): void {
 
 /** What makes the pool terrace look used. */
 function poolside(t: Tools): void {
-  const { frame, paint, plant, bed, filler } = t;
+  const { frame, paint, plant, bed, filler, rand } = t;
   const rim = 46.5;
-  for (let i = 0; i < 4; i++) frame.at(rim + 2.1, 0, -28.2 + i * 4.9, 0, () => table(paint, 0.2, 0.42));
+  for (const z of SUNBEDS) frame.at(rim + 2.7, 0, z, 0, () => table(paint, 0.2, 0.42));
   // Handrails of the ladder.
   const rail = paint('steel');
   for (const z of [-10.6, -11.2]) rail.tube([[rim - 0.1, -0.4, z], [rim - 0.1, 0.55, z], [rim + 0.12, 0.78, z], [rim + 0.42, 0.62, z], [rim + 0.42, 0.04, z]], 0.022, 7);
@@ -309,14 +314,29 @@ function poolside(t: Tools): void {
     paint('steel').cylinder(0, 0.34, 2.3, 2.34, 0.11, 0.09, 14, { bottom: true });
     paint('stone').box(-0.6, 0, -0.1, 0.6, 0.05, 1, { skip: FACE.ny });
   });
-  for (const [x, z, kind, s] of [[35.6, -9.2, 'agave', 0.85], [35.6, -18, 'olive', 0.5], [35.6, -27, 'agave', 0.9], [48.8, -32.4, 'olive', 0.55], [37.2, -34.4, 'agave', 0.85], [47.8, -6.2, 'agave', 0.9]] as const) {
+  for (const [x, z, kind, s] of [[35.6, -9.2, 'agave', 0.85], [35.6, -18, 'olive', 0.5], [35.6, -27, 'agave', 0.9], [48.8, -32.4, 'olive', 0.55], [37.2, -34.4, 'agave', 0.85], [47.6, -7, 'agave', 0.9]] as const) {
     frame.at(x, 0, z, 0, () => pot(paint, 0.4, 0.62, kind === 'olive' ? 'charcoal' : 'terracotta'));
     plant(kind, x, z, s, 0.58);
   }
-  bed(['shrub', 'lavender', 'flowers', 'grass'], 58.4, -40, 59.8, 4, 0, 1.05, [0.7, 1.1]);
-  bed(['shrub', 'lavender', 'strap'], 49.5, -41.6, 58, -40.4, 0, 1.1, [0.7, 1.05]);
-  for (const [x, z, s] of [[37.2, -40.8, 1.25], [46.8, -40.6, 1.2], [32.2, -41, 1.1]] as const) plant('bougainvillea', x, z, s);
-  filler(() => bed(['shrub', 'flowers', 'grass'], 50, -39.8, 57.6, -37.4, 0, 1.4, [0.6, 1]));
+  // Everything that grows on the terrace has its own bed with a low kerb.
+  island(t, 57, -40.2, 60, 4.4, 0.14, 'mulch');
+  bed(['shrub', 'lavender', 'flowers', 'grass'], 58.4, -40, 59.8, 4, 0.1, 1.05, [0.7, 1.1]);
+  bed(['lavender', 'agave', 'lavender', 'strap'], 57.2, -39.8, 58.3, 4.1, 0.1, 1.2, [0.55, 0.8]);
+  island(t, 49.2, -41.9, 57, -37.2, 0.14, 'mulch');
+  bed(['shrub', 'lavender', 'strap'], 49.5, -41.6, 56.8, -40.4, 0.1, 1.1, [0.7, 1.05]);
+  filler(() => bed(['shrub', 'flowers', 'grass'], 49.8, -39.8, 56.6, -37.6, 0.1, 1.4, [0.6, 1]));
+  for (const [x, z, s] of [[37.2, -40.8, 1.25], [46.8, -40.6, 1.2], [32.2, -41, 1.1]] as const) {
+    frame.at(x, 0, z, 0, () => trough(paint, 0.8, 0.6, 0.4, 'charcoal'));
+    plant('bougainvillea', x, z, s, 0.36);
+  }
+  for (const [x, z] of [[35.2, -33.5], [49.4, -34], [35, -4.4], [35.4, 3.6]] as const) {
+    island(t, x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0.14, 'mulch');
+    for (let i = 0; i < 5; i++) plant(i % 2 ? 'strap' : 'lavender', x + Math.cos(i * 1.26 + 0.5) * 0.52, z + Math.sin(i * 1.26 + 0.5) * 0.52, 0.55 + rand() * 0.2, 0.1);
+  }
+  // Lawn with a palm in the wide part of the terrace.
+  island(t, 47.4, -5.4, 52.6, -1.4, 0.16, 'lawn');
+  bed(['lavender', 'grass', 'lavender', 'flowers'], 47.7, -5.1, 52.3, -4.3, 0.12, 0.62, [0.6, 0.85]);
+  bed(['agave', 'strap'], 50.6, -3.4, 52.2, -1.8, 0.12, 0.9, [0.6, 0.9]);
   // A place to sit in the shade of the palms.
   frame.at(53.6, 0, 1.4, 0, () => table(paint, 0.5, 0.72));
   for (let i = 0; i < 4; i++) {

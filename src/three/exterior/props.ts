@@ -98,6 +98,17 @@ export function sofa(paint: Paint, w: number, cloth: PaintName = 'linen'): void 
   }
 }
 
+/** Lamp post whose head carries a luminous plate, leaning to +z or -z. */
+export function lampPost(paint: Paint, light: MeshBuilder, x: number, z: number, h: number, out: 1 | -1 = 1): void {
+  const b = paint('black');
+  const span = (from: number, to: number): [number, number] => (out > 0 ? [z + from, z + to] : [z - to, z - from]);
+  const [a0, a1] = span(-0.09, 0.62);
+  const [l0, l1] = span(0.07, 0.6);
+  b.box(x - 0.045, 0, z - 0.045, x + 0.045, h + 0.12, z + 0.045, NO_BOTTOM);
+  b.box(x - 0.1, h + 0.05, a0, x + 0.1, h + 0.12, a1);
+  light.box(x - 0.085, h, l0, x + 0.085, h + 0.05, l1, { skip: FACE.py });
+}
+
 /** Slatted timber seat on two stone blocks. */
 export function bench(paint: Paint, w = 1.9): void {
   for (const x of [-w / 2 + 0.22, w / 2 - 0.42]) paint('stone').box(x, 0, -0.22, x + 0.2, 0.38, 0.22, NO_BOTTOM);

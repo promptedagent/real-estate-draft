@@ -37,7 +37,8 @@ const coast = (x: number): number => -330 + broad(x * 0.006, 3) * 38 + broad(x *
 
 /** Ground height in metres. Flat around the site. */
 export function landHeight(x: number, z: number): number {
-  const away = smooth(110, 420, Math.hypot(x, z + 10));
+  // Rises around the site, but stays level along the street.
+  const away = smooth(110, 420, Math.hypot(x, z + 10)) * smooth(32, 120, Math.abs(z - 36));
   let y = -0.22 + away * (4 + broad(x * 0.005, z * 0.005) * 7);
   y += 105 * smooth(260, 1750, z) ** 1.6;
   const along = 0.74 + 0.3 * ridge(x * 0.0011, 2) + 0.16 * ridge(x * 0.0035, 7) + 0.08 * ridge(x * 0.011, 4);

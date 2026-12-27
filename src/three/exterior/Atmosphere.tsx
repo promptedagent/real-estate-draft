@@ -13,9 +13,12 @@ import {
   type WebGLRenderTarget,
 } from 'three';
 import { atmosphereUniforms, SKY_GLSL } from '../materials/atmosphere.ts';
+import { installEvenShadows } from '../materials/shadow.ts';
 import { ORDER } from '../order.ts';
 import { heading, stage, SUN_COLOUR, SUN_POWER, sunDirection } from '../stage.ts';
 import { useApp } from '../../state/store.ts';
+
+installEvenShadows();
 
 const VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -79,7 +82,8 @@ void main() {
     float grain = noise(at * 13.0) * 0.6 + noise(at * 29.0) * 0.4;
     vec3 stone = mix(vec3(1.02, 1.0, 0.95), vec3(0.60, 0.65, 0.73), seas * 0.72) * (0.86 + 0.24 * grain);
     float shine = smoothstep(-0.12, 0.42, dot(face, normalize(vec3(0.52, 0.22, 0.60))));
-    color = mix(color, color * 0.6 + stone * shine * 1.75, disc * smoothstep(0.1, 0.8, uNight));
+    // The dark part keeps the colour of the sky; anything darker would look like a drop shadow.
+    color += stone * shine * 1.55 * disc * smoothstep(0.1, 0.8, uNight);
   }
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
@@ -212,7 +216,6 @@ export function Atmosphere() {
         castShadow
         shadow-bias={-0.0006}
         shadow-normalBias={0.045}
-        shadow-radius={1.6}
         shadow-camera-left={-62}
         shadow-camera-right={62}
         shadow-camera-top={46}

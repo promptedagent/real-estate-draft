@@ -1,9 +1,9 @@
 import { Matrix4 } from 'three';
 import { lettering, MARK, outline } from '../../brand/lettering.ts';
 import { FACE, Frame, MeshBuilder, random } from '../geometry/MeshBuilder.ts';
-import { buildGardens } from './gardens.ts';
+import { buildGardens, SUNBEDS } from './gardens.ts';
 import type { PlantKind } from './plants.ts';
-import { car, lounger, painter, parasol, type Paint, type PaintName } from './props.ts';
+import { car, lampPost, lounger, painter, parasol, type Paint, type PaintName } from './props.ts';
 
 // Everything around the main block: forecourt, gate, guard house, planting, pool terrace
 // and street. The street side follows the supplied photograph; the rear is an assumption.
@@ -30,6 +30,8 @@ export interface Site {
   lamps: readonly (readonly [number, number, number, number])[];
   /** Small lights: place on the ground and reach. */
   glims: (readonly [number, number, number, number])[];
+  /** Heads of the lamp posts, which glow in the night air. */
+  halos: (readonly [number, number, number])[];
 }
 
 /** East of the building, below the loggia of the apartment with a tour. */
@@ -37,9 +39,13 @@ export const POOL = { x0: 37.5, x1: 46.5, z0: -31, z1: -8 } as const;
 const STREET = { z0: 31, z1: 40.5, y: -0.15 } as const;
 const GATE_Z = 20;
 
+/** Length of the street to either side. It ends in the haze, not in a field. */
+const STREET_END = 1000;
+
+/** None of them stands close to a camera place or behind the headline of the page. */
 const LAMPS: readonly (readonly [number, number, number, number])[] = [
-  [-20, 4.3, 9.6, 9], [-6.5, 4.3, 9.6, 9], [9, 4.3, 9.6, 9], [22, 4.3, 9.6, 9],
-  [-36, 5.2, 29.4, 12], [30, 5.2, 29.4, 12], [-14, 5.2, 42.4, 12],
+  [-20, 4.3, 9.6, 9], [-6.5, 4.3, 9.6, 9], [9, 4.3, 9.6, 9], [27.6, 4.3, 7.4, 9],
+  [-49.5, 5.2, 29.4, 12], [30, 5.2, 29.4, 12],
   [14.2, 3.0, 18.6, 7],
   [34, 3.6, -5, 9], [34, 3.6, -20, 9], [34, 3.6, -34.5, 9], [57.5, 3.6, -4.6, 9],
   [-14, 3.6, -20.5, 9], [12, 3.6, -20.5, 9],
@@ -62,6 +68,7 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   const rand = random(7);
   const plants: Plant[] = [];
   const glims: Site['glims'] = [];
+  const halos: Site['halos'] = [];
   let extra = false;
   const paint = painter(solid);
 
@@ -126,8 +133,9 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   ground('lawn', -30, -26, 30, -22, -0.02, 2);
   ground('asphalt', -30, -46, 30, -26, -0.01, 4);
   ground('pavers', -150, 28, 150, STREET.z0 - 0.2, -0.02, 6);
-  ground('asphalt', -420, STREET.z0, 420, STREET.z1, STREET.y, 12);
-  ground('pavers', -420, STREET.z1 + 0.2, 420, STREET.z1 + 2.6, -0.02, 12);
+  for (const s of [-1, 1]) ground('pavers', s < 0 ? -STREET_END : 150, 28, s < 0 ? -150 : STREET_END, STREET.z0 - 0.2, -0.02, 40);
+  ground('asphalt', -STREET_END, STREET.z0, STREET_END, STREET.z1, STREET.y, 14);
+  ground('pavers', -STREET_END, STREET.z1 + 0.2, STREET_END, STREET.z1 + 2.6, -0.02, 14);
   kerb(-80, STREET.z0 - 0.08, 80, STREET.z0 - 0.08, STREET.y, 0.17);
   kerb(-80, STREET.z1 + 0.1, 80, STREET.z1 + 0.1, STREET.y, 0.17);
   for (let i = -26; i <= 26; i++) paint('line').rect([i * 6 - 1.3, STREET.y + 0.012, 35.82], [2.6, 0, 0], [0, 0, -0.14]);
@@ -164,7 +172,7 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   const line = lettering(sign.text, 0.2, 0.5);
   const signSize = 0.36;
   frame.with(new Matrix4().makeScale(signSize, signSize, 1).setPosition(sign.x - (line.width * signSize) / 2, sign.y - signSize / 2, sign.z), () => {
-    for (const stroke of line.strokes) paint('kerbLight').prism(outline(stroke, 0.17), 0, 0.03);
+    for (const stroke of line.strokes) paint('silver').prism(outline(stroke, 0.17), 0, 0.03);
   });
 
   gate(paint, frame, gateText);
@@ -193,6 +201,7 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
       extra = false;
     },
     glim: (x, z, reach, y = 0) => glims.push([x, y + 0.03, z, reach]),
+    halo: (x, y, z) => halos.push([x, y, z]),
   });
 
   // Boundary hedge.
@@ -213,14 +222,15 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
     bed(['shrub', 'lavender', 'strap', 'grass', 'shrub'], 30.8, z0 + 0.3, 32.1, z1 - 0.3, 0.28, 0.95, [0.7, 1.1]);
   }
 
-  // Lamp posts.
+  // Living roof of the guard house, which many balconies look down on.
+  bed(['grass', 'lavender', 'grass', 'strap', 'shrub'], 9.3, 15.3, 20.1, 23.2, 3.68, 0.92, [0.42, 0.74]);
+
   for (const [x, y, z] of LAMPS) {
     if (z === 18.6) continue;
-    paint('black').box(x - 0.045, 0, z - 0.045, x + 0.045, y + 0.1, z + 0.045, { skip: FACE.ny });
-    paint('black').box(x - 0.09, y, z - 0.09, x + 0.09, y + 0.09, z + 0.62);
-    parts.lamp.rect([x - 0.07, y - 0.006, z + 0.1], [0.14, 0, 0], [0, 0, 0.48]);
+    lampPost(paint, parts.lamp, x, z, y);
+    halos.push([x, y, z + 0.33]);
   }
-  return { parts, plants, lamps: LAMPS, glims };
+  return { parts, plants, lamps: LAMPS, glims, halos };
 }
 
 /** Charcoal beam with metal lettering on a white portal leg, and the slatted sliding gate. */
@@ -301,7 +311,15 @@ function gatehouse(paint: Paint, frame: Frame, parts: Record<SitePart, MeshBuild
     }
     // Roof, thin at the edge, on two slender posts.
     const roof = paint('render');
-    roof.box(-1.2, h, -0.8, w + 1.6, h + 0.34, d + 2.5, { seg: [5, 1, 4] });
+    const [r0, r1, r2, r3] = [-1.2, -0.8, w + 1.6, d + 2.5];
+    const e = 0.18;
+    roof.box(r0, h, r1, r2, h + 0.3, r3, { skip: FACE.py, seg: [5, 1, 4] });
+    roof.box(r0, h + 0.3, r3 - e, r2, h + 0.52, r3, { skip: FACE.ny, seg: [5, 1, 1] });
+    roof.box(r0, h + 0.3, r1, r2, h + 0.52, r1 + e, { skip: FACE.ny, seg: [5, 1, 1] });
+    roof.box(r0, h + 0.3, r1 + e, r0 + e, h + 0.52, r3 - e, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 4] });
+    roof.box(r2 - e, h + 0.3, r1 + e, r2, h + 0.52, r3 - e, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 4] });
+    paint('gravel').rect([r0 + e, h + 0.38, r3 - e], [r2 - r0 - 2 * e, 0, 0], [0, 0, r1 - r3 + 2 * e], { sx: 10, sy: 8 });
+    paint('mulch').rect([r0 + 0.62, h + 0.4, r3 - 0.62], [r2 - r0 - 1.24, 0, 0], [0, 0, r1 - r3 + 1.24], { sx: 10, sy: 8 });
     for (const x of [-0.9, w - 0.6]) paint('render').box(x, 1.2, d + 2.05, x + 0.13, h, d + 2.18, { skip: FACE.py | FACE.ny });
     // Counter with raised dark squares.
     const cw = 0.62;
@@ -332,8 +350,11 @@ function poolTerrace(paint: Paint, frame: Frame, parts: Record<SitePart, MeshBui
   rim.box(x0 - t, -0.05, z0, x0, 0.045, z1, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 12] });
   rim.box(x1, -0.05, z0, x1 + t, 0.045, z1, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 12] });
 
-  for (let i = 0; i < 9; i++) frame.at(x1 + 2.3, 0, z0 + 1.6 + i * 2.45, Math.PI / 2, () => lounger(paint));
-  for (let i = 0; i < 4; i++) frame.at(x1 + 2.9, 0, z0 + 2.85 + i * 4.9, 0.4, () => parasol(paint));
+  // Sunbeds in pairs, feet to the water; the ladder stays free.
+  for (const z of SUNBEDS) {
+    for (const side of [-0.92, 0.92]) frame.at(x1 + 2.5, 0, z + side, -Math.PI / 2, () => lounger(paint));
+    frame.at(x1 + 3.3, 0, z, 0.4, () => parasol(paint));
+  }
 
   // Shaded lounge at the end of the pool.
   frame.at(38, 0, -40.6, 0, () => {
@@ -362,4 +383,14 @@ function parking(paint: Paint, frame: Frame): void {
   [0, 1, 3, 4, 6, 9, 10, 12, 15, 18].forEach((slot, i) => {
     frame.at(-25.6 + slot * 2.7, 0, -43.1, (i % 3 ? 1 : -1) * (Math.PI / 2), () => car(paint, colours[i]));
   });
+  // The row beside the building, with a way in between.
+  for (let i = 0; i <= 20; i++) paint('line').rect([-27 + i * 2.7, 0.005, -26.4], [0.1, 0, 0], [0, 0, -5]);
+  ([[2, 'carSand'], [3, 'carWhite'], [7, 'carBlack'], [11, 'carWhite'], [12, 'carGrey'], [17, 'carSand']] as const).forEach(([slot, colour], i) => {
+    frame.at(-25.6 + slot * 2.7, 0, -28.9, (i % 2 ? 1 : -1) * (Math.PI / 2), () => car(paint, colour));
+  });
+  for (const x of [-14, 13]) {
+    const line = paint('line');
+    line.rect([x, 0.005, -35.9], [2.4, 0, 0], [0, 0, -0.2]);
+    line.triangle(line.vertex(x + 2.4, 0.005, -35.55, 0, 1, 0, 0, 0), line.vertex(x + 3.5, 0.005, -36, 0, 1, 0, 0, 0), line.vertex(x + 2.4, 0.005, -36.45, 0, 1, 0, 0, 0));
+  }
 }

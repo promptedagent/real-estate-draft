@@ -113,7 +113,8 @@ export function buildGym(building: BuildingConfig, m: Massing): MeshBuilder {
     }),
   );
   for (const dx of [-1, 0, 1]) {
-    const y = 2.18;
+    // High enough to leave the name behind them free.
+    const y = 2.58;
     plain('bronze').cylinder(desk + dx, back + 1.9, y, y + 0.2, 0.17, 0.05, 18, { top: false });
     plain('black').cylinder(desk + dx, back + 1.9, y + 0.2, ceiling, 0.008, 0.008, 6, { top: false });
     glow(1.2, () => plain('render').disc(desk + dx, y + 0.02, back + 1.9, 0.15, 16, false));
