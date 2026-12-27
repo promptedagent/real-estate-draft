@@ -1,5 +1,7 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
-import { F, mix, noise, smooth, type Finish, type Kit } from './kit.ts';
+import { book, draped, drape, fig, floorLamp, lantern, olive, pendant, picture, vessel } from './decor.ts';
+import { F, mix, noise, smooth, type Finish, type Kit, type Print } from './kit.ts';
+import { CEILING } from './shell.ts';
 
 // Living room, dining corner and loggia furniture, following the supplied photographs.
 
@@ -50,15 +52,18 @@ function sofa(k: Kit): void {
       k.loft(k.use('fabric', F.sofaDark), [{ y: 0, rx: 0.075 }, { y: 0.015, rx: 0.09 }, { y: 0.465, rx: 0.09 }, { y: 0.48, rx: 0.075 }], { seg: 18, rows: 2 });
     }));
   }
-  const cushions: [number, number, number, number, number][] = [
-    [-0.98, 0.5, -24, 14, 0.44],
-    [-0.62, 0.53, -20, -10, 0.42],
-    [0.36, 0.52, -22, 12, 0.44],
-    [0.76, 0.54, -21, -14, 0.42],
+  const cushions: [number, number, number, number, number, Print | Finish][] = [
+    [-1, 0.49, -23, 12, 0.5, F.ochre],
+    [-0.62, 0.57, -20, -9, 0.42, 'lattice'],
+    [0.33, 0.52, -22, 11, 0.46, 'lattice'],
+    [0.78, 0.53, -21, -13, 0.46, 'stripe'],
   ];
-  cushions.forEach(([x, z, lean, yaw, size], i) => {
-    k.at(x, 0.45, z, yaw, () => k.tilt(0, 0, 0, lean, () => k.roll(0, size * 0.49, 0, i % 2 ? 4 : -5, () => k.pillow(k.use('cushion'), size, size, 0.15, i))));
+  cushions.forEach(([x, z, lean, yaw, size, look], i) => {
+    const cover = (): void => (typeof look === 'string' ? k.pillow(k.use('print', { ...F.plain, rough: 0.95 }), size, size, 0.17, i, F.cream, look) : k.pillow(k.use('fabric', look), size, size, 0.18, i, look));
+    k.at(x, 0.45, z, yaw, () => k.tilt(0, 0, 0, lean, () => k.roll(0, size * 0.49, 0, i % 2 ? 4 : -5, cover)));
   });
+  // Throw over the long seat, hanging down on its open side.
+  k.frame.at(0, 0, 1.42, 0, () => draped(k, F.drape, [[-1.372, 0.2], [-1.372, 0.43], [-1.33, 0.466], [-0.56, 0.466]], 0.62, 0.007, 0.055));
   for (const [x, z] of [[W - 0.1, 0.1], [W - 0.1, D - 0.1], [-W + 0.1, 0.1], [-W + 0.1, L - 0.1], [split - 0.1, L - 0.1]]) {
     k.leg(F.walnut, [x * 1.015, z + (z > 0.5 ? 0.02 : -0.01)], [x, 0.12, z], 0.012, 0.024);
   }
@@ -91,9 +96,9 @@ function coffeeTable(k: Kit): void {
     }
   });
   k.at(0.14, 0.427, 0.13, 24, () => {
-    k.use('solid', F.taupe).box(-0.13, 0, -0.095, 0.13, 0.022, 0.095);
-    k.use('solid', F.trim).box(-0.127, 0.003, -0.092, 0.132, 0.019, 0.092);
-    k.at(0.01, 0.022, 0, -9, () => k.use('solid', F.charcoal).box(-0.115, 0, -0.08, 0.115, 0.016, 0.08));
+    book(k, 0.27, 0.2, 0.028, F.greige);
+    k.at(0.008, 0.028, 0, -9, () => book(k, 0.24, 0.17, 0.02, F.clay));
+    k.at(0.02, 0.048, 0.01, 30, () => vessel(k, F.brass, 0.048, 0.03, 0.45));
   });
 }
 
@@ -126,7 +131,20 @@ function tubChair(k: Kit): void {
   k.loft(k.use('solid', F.black), [{ y: 0, rx: 0.24 }, { y: 0.09, rx: 0.25 }], { seg: 28, rows: 1, top: false });
 }
 
-/** Low black console with two metal clasps, the television and the air conditioner above it. */
+/** Timber battens on a floating board behind the television, with light washing the wall on both sides. */
+function battens(k: Kit): void {
+  const w = 1.15;
+  const h = CEILING.dropped;
+  k.use('solid', F.blackMatt).box(-w, 0, 0.036, w, h, 0.05, { skip: FACE.nz | FACE.ny | FACE.py });
+  const n = 50;
+  for (let i = 0; i < n; i++) {
+    const x = -w + ((i + 0.5) / n) * 2 * w;
+    k.use('wood', F.batten).box(x - 0.0155, 0, 0.05, x + 0.0155, h, 0.072, { skip: FACE.nz | FACE.ny | FACE.py });
+  }
+  for (const x of [-w + 0.004, w - 0.018]) k.strip([x, 0.02, 0.034], [0, h - 0.04, 0], [0.014, 0, 0], 0.9, { day: 0.5 });
+}
+
+/** Low black console with two metal clasps and the television. */
 function media(k: Kit): void {
   const w = 0.85;
   const s = k.use('solid', F.black);
@@ -150,13 +168,13 @@ function media(k: Kit): void {
     ], { seg: 24, rows: 3 });
   });
   k.frame.at(-0.72, 0.522, 0.2, 0, () => {
-    k.use('solid', F.trim).box(-0.09, 0, -0.12, 0.09, 0.026, 0.12);
-    k.at(0, 0.026, 0, 8, () => k.use('solid', F.aubergine).box(-0.08, 0, -0.11, 0.08, 0.02, 0.11));
+    book(k, 0.18, 0.25, 0.03, F.card);
+    k.at(0, 0.03, 0, 8, () => book(k, 0.165, 0.23, 0.022, F.aubergine));
+    k.frame.at(0, 0.052, 0, 0, () => vessel(k, F.brass, 0.05, 0.045));
   });
-  airConditioner(k, 0.05, 2.03);
 }
 
-export function airConditioner(k: Kit, x: number, y: number): void {
+function airConditioner(k: Kit, x: number, y: number): void {
   k.frame.at(x, y, 0, 0, () => {
     k.use('solid', F.plastic).roundedBox(0, 0.145, 0.105, 0.92, 0.29, 0.21, 0.035, { corner: 4, mid: 4 });
     k.use('solid', F.greyPanel).box(-0.4, 0.028, 0.196, 0.4, 0.05, 0.2075, { skip: FACE.nz });
@@ -164,7 +182,7 @@ export function airConditioner(k: Kit, x: number, y: number): void {
   });
 }
 
-function rug(k: Kit): void {
+function fringedRug(k: Kit): void {
   const [x0, z0, x1, z1] = [1.92, -3.3, 4.62, -0.86];
   const b = k.use('rug', { ...F.plain, rough: 1 });
   b.rect([x0, 0.01, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], { uv: [0, 0, 1, 1] });
@@ -215,32 +233,10 @@ function dining(k: Kit): void {
   });
   chair(k, 3.07, -4.97, -90);
   chair(k, 3.07, -4.43, -90);
-  // Two quiet prints on the pier.
-  for (const [z, seed] of [[-4.99, 0], [-4.41, 1]]) {
-    k.at(2.2, 1.55, z, 90, () => {
-      const [w, h] = [0.235, 0.33];
-      const f = k.use('solid', F.blackMatt);
-      f.box(-w - 0.012, -h - 0.012, 0, w + 0.012, -h, 0.024);
-      f.box(-w - 0.012, h, 0, w + 0.012, h + 0.012, 0.024);
-      f.box(-w - 0.012, -h, 0, -w, h, 0.024);
-      f.box(w, -h, 0, w + 0.012, h, 0.024);
-      k.use('solid', { ...F.cream, rough: 0.7 }).box(-w, -h, 0, w, h, 0.008, { skip: FACE.nz });
-      const disc = (x: number, y: number, r: number, look: Finish, z0: number, sweep = TAU, from = 0) => {
-        const b = k.use('solid', { ...look, rough: 0.8 });
-        const c = b.vertex(x, y, z0, 0, 0, 1, 0, 0);
-        const n = 36;
-        const ids = Array.from({ length: n + 1 }, (_, i) => b.vertex(x + Math.cos(from + (i / n) * sweep) * r, y + Math.sin(from + (i / n) * sweep) * r, z0, 0, 0, 1, 0, 0));
-        for (let i = 0; i < n; i++) b.triangle(c, ids[i], ids[i + 1]);
-      };
-      if (seed === 0) {
-        disc(0.02, 0.05, 0.14, F.beige, 0.0085);
-        disc(-0.05, -0.12, 0.12, F.aubergine, 0.009, Math.PI, Math.PI);
-      } else {
-        disc(-0.02, -0.06, 0.15, F.sage, 0.0085, Math.PI, 0);
-        disc(0.04, 0.12, 0.065, F.walnut, 0.009);
-      }
-    });
-  }
+  // Lamp over the table and two prints on the pier.
+  k.frame.at(2.6, 0, -4.7, 0, () => pendant(k, CEILING.dropped, 0.78));
+  k.at(2.2, 1.52, -4.99, 90, () => picture(k, 'forms', 0.52, F.walnutFrame, 0.045));
+  k.at(2.2, 1.52, -4.41, 90, () => picture(k, 'lines', 0.52, F.walnutFrame, 0.045));
 }
 
 /** Upholstered dining chair facing +z. */
@@ -319,6 +315,15 @@ function loggia(k: Kit): void {
       const z = -d + (2 * d * i) / n;
       t.box(-w - 0.004, 0.36, z + 0.004, w + 0.004, 0.382, z + (2 * d) / n - 0.004);
     }
+    // Tray with two cups and a small carafe.
+    k.at(0.02, 0.382, 0.08, 8, () => {
+      const tray = k.use('wood', F.walnut);
+      tray.box(-0.15, 0, -0.21, 0.15, 0.008, 0.21);
+      for (const x of [-0.15, 0.142]) tray.box(x, 0.008, -0.21, x + 0.008, 0.026, 0.21);
+      for (const z of [-0.21, 0.202]) tray.box(-0.142, 0.008, z, 0.142, 0.026, z + 0.008);
+      for (const [x, z] of [[-0.06, 0.1], [0.06, 0.04]]) k.frame.at(x, 0.008, z, 0, () => vessel(k, F.ceramic, 0.038, 0.07));
+      k.frame.at(0, 0.008, -0.1, 0, () => vessel(k, F.charcoal, 0.05, 0.16, 0.9));
+    });
   });
   // Tall leaves in a stone pot beside the glazing.
   k.frame.at(5.41, 0, 0.21, 0, () => {
@@ -338,9 +343,23 @@ export function living(k: Kit): void {
   k.at(5.05, 0, -2.1, -90, () => sofa(k));
   k.frame.at(3.14, 0.008, -1.72, 0, () => coffeeTable(k));
   k.at(1.2, 0, -0.84, 138, () => tubChair(k));
-  k.at(0.002, 0, -2.15, 90, () => media(k));
-  rug(k);
+  k.at(0.002, 0, -2.15, 90, () => battens(k));
+  k.at(0.076, 0, -2.15, 90, () => media(k));
+  k.at(0.002, 0, -3.86, 90, () => airConditioner(k, 0, 2.05));
+  fringedRug(k);
   dining(k);
   blind(k);
   loggia(k);
+  k.frame.at(0.42, 0, -0.7, 0, () => floorLamp(k));
+  k.frame.at(0.36, 0, -3.7, 0, () => fig(k, 1.72, 5));
+  k.at(5.594, 1.5, -3.22, -90, () => picture(k, 'palm', 0.5, F.walnutFrame, 0.045));
+  // Curtains drawn back to both ends of the glazing, on a rail below the ceiling.
+  k.at(2.78, 0, -0.256, 180, () => {
+    k.use('solid', F.black).box(-2.76, CEILING.dropped - 0.014, 0.055, 2.74, CEILING.dropped, 0.085, { skip: FACE.py });
+    drape(k, -2.76, -2.26, CEILING.dropped - 0.016, 2);
+    drape(k, 2.3, 2.74, CEILING.dropped - 0.016, 7);
+  });
+  k.frame.at(4.75, 0, 2.4, 0, () => olive(k, 1.72, 9));
+  k.at(4.34, 0, 2.43, 12, () => lantern(k, 0.16, 0.34));
+  k.at(4.16, 0, 2.36, -20, () => lantern(k, 0.13, 0.24));
 }

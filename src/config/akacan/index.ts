@@ -10,6 +10,10 @@ export const akacan: ProjectConfig = {
     gate: 'AKACAN PREMIUM',
     agency: { name: 'Prompted Agency', url: null },
   },
+  about: {
+    en: 'Akacan Premium stands in Yukarı Girne, Kyrenia, within walking distance of the port. It has a pool, a gym and a gate that is watched day and night.',
+    tr: 'Akacan Premium, Yukarı Girne’de, Girne Limanı’na yürüme mesafesinde. Havuzu, spor salonu ve gece gündüz görevli bir girişi var.',
+  },
   languages: ['en', 'tr'],
   defaultLanguage: 'en',
   // Both stay null in the demonstration. See README, "Contact".
@@ -18,7 +22,7 @@ export const akacan: ProjectConfig = {
   mainBuilding: 'a',
   tours: [cornerTour],
   cameras: [
-    { id: 'corner', label: { en: 'Corner', tr: 'Köşe' }, azimuth: 33, elevation: 7, distance: 92, target: [2, 16.5, -6], moon: [0.17, 0.17] },
+    { id: 'corner', label: { en: 'Corner', tr: 'Köşe' }, azimuth: 33, elevation: 7, distance: 92, target: [2, 16.5, -6], moon: [0.93, 0.19] },
     { id: 'street', label: { en: 'Street', tr: 'Sokak' }, azimuth: -13, elevation: -13.5, distance: 50, target: [4, 14.5, 0], fov: 46, moon: [0.87, 0.2] },
     { id: 'front', label: { en: 'Front', tr: 'Ön cephe' }, azimuth: 0, elevation: 9, distance: 96, target: [0, 17, 0], moon: [0.8, 0.15] },
     { id: 'courtyard', label: { en: 'Pool side', tr: 'Havuz tarafı' }, azimuth: 78, elevation: 12, distance: 92, target: [8, 12, -9] },

@@ -34,6 +34,11 @@ export function unitUnder(x: number, y: number): string | null {
   return t > 0 ? (unitAt(plan.units, origin.x + direction.x * t, origin.z + direction.z * t)?.id ?? null) : null;
 }
 
+const strayed = () => {
+  const s = useApp.getState();
+  if (!s.turned || !s.astray) s.set({ turned: true, astray: true });
+};
+
 const onStage = (target: EventTarget | null): target is HTMLElement => target instanceof HTMLElement && target.closest('[data-stage]') !== null;
 
 export function attachPointer(): () => void {
@@ -88,7 +93,7 @@ export function attachPointer(): () => void {
     travelled += Math.hypot(dx, dy);
     if (travelled < 4) return;
     document.documentElement.classList.add('dragging');
-    if (!useApp.getState().turned) useApp.getState().set({ turned: true });
+    strayed();
     const turn = event.pointerType === 'touch' ? 0.0075 : 0.0052;
     const { view } = useApp.getState();
     // On the page a vertical swipe scrolls, so only sideways drags turn the building.
@@ -138,6 +143,7 @@ export function attachPointer(): () => void {
     if (event.ctrlKey || event.metaKey || event.altKey || !act[event.key]) return;
     event.preventDefault();
     act[event.key]();
+    if (event.key.startsWith('Arrow')) strayed();
   };
 
   const leave = (event: PointerEvent) => {

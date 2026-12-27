@@ -110,10 +110,12 @@ export class MirrorView {
 
 /** Blurrable picture of a room in all directions, for glossy surfaces. */
 export class RoomView {
-  readonly target = new WebGLCubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
-  private readonly camera = new CubeCamera(0.05, 6000, this.target);
+  readonly target: WebGLCubeRenderTarget;
+  private readonly camera: CubeCamera;
 
-  constructor() {
+  constructor(size: number) {
+    this.target = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    this.camera = new CubeCamera(0.05, 6000, this.target);
     this.camera.layers.set(LAYER.roomView);
   }
 

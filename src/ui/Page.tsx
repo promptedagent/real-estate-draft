@@ -51,17 +51,19 @@ function Hero() {
 }
 
 function Floors() {
-  const { t } = useTexts();
+  const { t, say } = useTexts();
   return (
     <section className="split" id="floors" data-scene={project.scenes.floors}>
       <div className="open" data-stage="" />
       <div className="split__panel">
         <h2>{t.floors.title(mainBuilding.floors.length)}</h2>
-        <p className="lede">{t.floors.lede}</p>
+        <p className="lede">{say(project.about)}</p>
         <FloorPicker />
         <div className="split__foot">
           <StatusLegend />
-          <p className="note">{t.floors.note}</p>
+          <p className="note">
+            {t.floors.lede} {t.floors.note}
+          </p>
         </div>
       </div>
     </section>
@@ -221,11 +223,11 @@ function Viewing() {
   return (
     <section className="solid viewing" id="viewing">
       <header>
-        <h2>{t.viewing.title}</h2>
-        <p className="lede">{t.viewing.lede}</p>
-        <WhatsApp />
+        <h2 tabIndex={-1}>{t.viewing.title}</h2>
+        {!project.contact.endpoint && <p className="lede">{t.viewing.lede}</p>}
       </header>
       <ViewingForm />
+      <WhatsApp />
     </section>
   );
 }
@@ -249,6 +251,7 @@ function Footer() {
 export function Page() {
   const main = useRef<HTMLElement>(null);
   const home = useApp((s) => s.view === 'home');
+  const compact = useCompact();
 
   // The section in the middle of the window decides where the camera stands.
   useEffect(() => {
@@ -266,7 +269,7 @@ export function Page() {
     );
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, [home]);
+  }, [home, compact]);
 
   return (
     <main ref={main} className="page" id="content" inert={!home} aria-hidden={!home || undefined}>
@@ -283,5 +286,11 @@ export function Page() {
 /** Leaves the model and brings the request form into view with the apartment filled in. */
 export function askAbout(unit: string | null): void {
   useApp.getState().askAbout(unit);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('viewing')?.scrollIntoView()));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const section = document.getElementById('viewing');
+      section?.scrollIntoView();
+      section?.querySelector('h2')?.focus({ preventScroll: true });
+    }),
+  );
 }

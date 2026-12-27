@@ -53,7 +53,14 @@
   --measure: 34rem;
   --bar: 4.5rem;
   --panel: 26.25rem;
+  --rail: 11.5rem;
   --radius: 2px;
+
+  /* Plates on the model: distance to the window, dark edge below, height of a bar */
+  --edge: 1.25rem;
+  --slab: 3px;
+  --plate: calc(3.25rem + var(--slab));
+  --shadow-plate: 0 0 0 1px var(--color-rule), 0 18px 36px -20px var(--color-shade);
 
   --dur-short: 160ms;
   --dur-long: 700ms;
@@ -65,6 +72,12 @@
   --z-panel: 4;
   --z-bar: 5;
   --z-intro: 6;
+}
+
+@media (max-width: 859px) {
+  :root {
+    --edge: 0.75rem;
+  }
 }
 
 [data-time='night'] {

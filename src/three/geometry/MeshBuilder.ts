@@ -341,10 +341,11 @@ export class MeshBuilder {
   /**
    * Parametric surface. `fn(u, v)` returns a point; the surface faces dP/du x dP/dv.
    * Normals come from central differences, so any smooth shape shades correctly.
+   * `uv` is the size of the texture window, followed by its corner.
    */
-  surface(nu: number, nv: number, fn: (u: number, v: number) => V3, options: { uv?: readonly [number, number]; flip?: boolean } = {}): void {
+  surface(nu: number, nv: number, fn: (u: number, v: number) => V3, options: { uv?: readonly [number, number, number?, number?]; flip?: boolean } = {}): void {
     const first = this.vertexCount;
-    const [su, sv] = options.uv ?? [1, 1];
+    const [su, sv, u0 = 0, v0 = 0] = options.uv ?? [1, 1];
     const e = 1e-3;
     for (let j = 0; j <= nv; j++) {
       const v = j / nv;
@@ -355,7 +356,7 @@ export class MeshBuilder {
         const b = sub(fn(u, Math.min(1, v + e)), fn(u, Math.max(0, v - e)));
         let n = normalize(cross(a, b));
         if (options.flip) n = [-n[0], -n[1], -n[2]];
-        this.vertex(p[0], p[1], p[2], n[0], n[1], n[2], u * su, v * sv);
+        this.vertex(p[0], p[1], p[2], n[0], n[1], n[2], u0 + u * su, v0 + v * sv);
       }
     }
     for (let j = 0; j < nv; j++) {

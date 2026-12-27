@@ -2,6 +2,8 @@
 // the opened storey, the mini map and the drawing on the page. Apartment metres: x runs from
 // the party wall to the side facade, z is 0 at the loggia glazing, negative towards the rear.
 
+import { tourUnit } from '../../config/index.ts';
+
 export type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
 
 export const CLEAR_HEIGHT = 2.6;
@@ -9,7 +11,7 @@ export const DOOR_HEAD = 2.1;
 export const WINDOW_HEAD = 2.3;
 
 /** Party wall face and loggia glazing, measured from the corner bay of the block. */
-export const ORIGIN = { bay: 12, z: -1.6 } as const;
+export const ORIGIN = { bay: tourUnit.bays[0], z: -1.6 } as const;
 
 export interface Room {
   id: string;
@@ -85,7 +87,9 @@ export const OBSTACLES: Readonly<Record<string, Rect>> = {
   chaise: [3.1, -3.45, 4.1, -2.6],
   coffeeTable: [2.8, -2.06, 3.48, -1.38],
   tubChair: [0.82, -1.22, 1.58, -0.46],
-  media: [0, -3, 0.44, -1.3],
+  media: [0, -3.02, 0.52, -1.28],
+  floorLamp: [0.28, -0.84, 0.56, -0.56],
+  fig: [0.17, -3.89, 0.55, -3.51],
   dining: [2.2, -5.25, 2.95, -4.15],
   diningChairs: [2.95, -5.1, 3.3, -4.3],
   kitchen: [3.05, -6, 5.6, -5.38],
@@ -106,6 +110,8 @@ export const OBSTACLES: Readonly<Record<string, Rect>> = {
   loggiaSofa: [0, 0.22, 0.86, 2.48],
   loggiaTable: [1.15, 0.9, 1.75, 1.9],
   loggiaPlant: [5.22, 0.02, 5.6, 0.4],
+  loggiaTree: [4.54, 2.19, 4.96, 2.62],
+  lanterns: [4.07, 2.27, 4.43, 2.54],
   column: [5.4, 1.15, 5.85, 1.6],
   planter: [5.85, -10.55, 7.05, -10.05],
 };

@@ -42,7 +42,7 @@ const en = {
 
   floors: {
     title: (count: number) => `${count} floors, each one opens`,
-    lede: 'In this list every window is a home. The lit ones are still available.',
+    lede: 'Every window in the list is a home, and the lit ones are still available.',
     note: 'Availability is sample data.',
     floor: (level: number) => `Floor ${level}`,
     open: (level: number) => `Open floor ${level}`,
@@ -233,7 +233,7 @@ const tr: Copy = {
 
   floors: {
     title: (count) => `${count} kat, her biri açılıyor`,
-    lede: 'Bu listede her pencere bir daire. Işığı yananlar hâlâ müsait.',
+    lede: 'Listedeki her pencere bir daire, ışığı yananlar hâlâ müsait.',
     note: 'Müsaitlik bilgisi örnek veridir.',
     floor: (level) => `${level}. kat`,
     open: (level) => `${level}. katı açın`,

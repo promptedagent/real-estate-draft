@@ -26,5 +26,6 @@ test('stored shade belongs to the present building and site', async () => {
   const file = await read('public/baked/exterior.bin');
   const counts = SECTIONS.map((name) => model.reduce((n, m) => n + (m.section === name ? m.builder.vertexCount : 0), 0));
   assert.deepEqual(SECTIONS.map((_, i) => file.readUInt32LE(i * 4)), counts);
-  assert.equal(file.length, 12 + counts.reduce((a, b) => a + b));
+  // Open sky and lamp light, one byte each for every vertex
+  assert.equal(file.length, SECTIONS.length * 4 + 2 * counts.reduce((a, b) => a + b));
 });

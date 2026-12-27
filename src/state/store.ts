@@ -46,6 +46,8 @@ export interface AppState {
   startRoom: string | null;
   /** The visitor has turned the building, so the hint can go. */
   turned: boolean;
+  /** The building no longer stands the way the chosen view shows it. */
+  astray: boolean;
   contactUnit: string | null;
   /** The detailed apartment is built and on screen when needed. */
   apartmentReady: boolean;
@@ -106,6 +108,7 @@ export const useApp = create<AppState>((set, get) => ({
   room: null,
   startRoom: null,
   turned: false,
+  astray: false,
   contactUnit: null,
   apartmentReady: false,
   mouseLook: false,
@@ -124,13 +127,13 @@ export const useApp = create<AppState>((set, get) => ({
   explore: (preset) => {
     // Without the model there is nothing to explore; the page itself lists the floors.
     if (!get().webgl) return get().goHome();
-    set({ view: 'explore', level: null, unit: null, hoverUnit: null, room: null, preset: preset ?? project.cameras[0].id });
+    set({ view: 'explore', level: null, unit: null, hoverUnit: null, room: null, astray: false, preset: preset ?? project.cameras[0].id });
   },
   openFloor: (level, unit = null) => {
     if (!floorByLevel(level)) return;
     set({ view: 'floor', level, unit, hoverLevel: null, hoverUnit: null });
   },
-  closeFloor: () => (get().webgl ? set({ view: 'explore', level: null, unit: null, hoverUnit: null }) : get().goHome()),
+  closeFloor: () => (get().webgl ? set({ view: 'explore', level: null, unit: null, hoverUnit: null, astray: false }) : get().goHome()),
   selectUnit: (id) => {
     if (id === null) return set({ unit: null });
     const level = levelOfUnit(id);
@@ -144,7 +147,7 @@ export const useApp = create<AppState>((set, get) => ({
     get().goHome();
     set({ contactUnit: unit });
   },
-  leaveTour: () => set({ view: 'explore', level: null, unit: null, room: null, preset: project.cameras[0].id }),
-  flyTo: (preset) => set({ preset, presetRun: get().presetRun + 1 }),
+  leaveTour: () => set({ view: 'explore', level: null, unit: null, room: null, astray: false, preset: project.cameras[0].id }),
+  flyTo: (preset) => set({ preset, astray: false, presetRun: get().presetRun + 1 }),
   set: (patch) => set(patch),
 }));

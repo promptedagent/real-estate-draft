@@ -24,7 +24,8 @@ export const INTERIOR = {
   solid: { light: 'vertex' },
   fabric: { light: 'vertex', tile: 0.55, mean: 0.8 },
   wood: { light: 'vertex', tile: 0.9, mean: 0.65 },
-  cushion: { light: 'vertex', mean: 0.55 },
+  /** Pictures, cushions and a rug from one sheet. */
+  print: { light: 'vertex', mean: 0.5 },
   rug: { light: 'vertex', mean: 0.45 },
   mirror: { light: 'none' },
   glass: { light: 'none' },
@@ -36,6 +37,7 @@ export const INTERIOR = {
 export type InteriorPart = keyof typeof INTERIOR;
 export const INTERIOR_PARTS = Object.keys(INTERIOR) as InteriorPart[];
 
+/** On cloth the second number is not metal but how fine the threads are. */
 export interface Finish {
   tint: V3;
   rough: number;
@@ -50,6 +52,8 @@ const finish = (hex: string, rough: number, metal = 0): Finish => {
 export const F = {
   plain: finish('#ffffff', 0.5),
   wall: finish('#f0eee9', 0.9),
+  greige: finish('#c6beb2', 0.9),
+  sageWall: finish('#b9bcac', 0.9),
   ceiling: finish('#f6f5f2', 0.95),
   trim: finish('#f1f0ec', 0.45),
   door: finish('#8c9189', 0.5),
@@ -63,20 +67,31 @@ export const F = {
   chrome: finish('#d9dcde', 0.08, 1),
   darkSteel: finish('#4a4c50', 0.36, 0.85),
   bronze: finish('#8a6b4a', 0.3, 1),
+  brass: finish('#b08d57', 0.26, 1),
+  /** Fronts of the lower kitchen units: black with enough light in it to show their edges. */
+  graphite: finish('#3a3836', 0.42),
+  card: finish('#efe9de', 0.9),
+  clay: finish('#9c5e41', 0.8),
   ceramic: finish('#f4f4f1', 0.1),
   plastic: finish('#eeeeeb', 0.42),
   greyPanel: finish('#9a9d9f', 0.55),
   walnut: finish('#7a5238', 0.45),
+  walnutFrame: finish('#5a3d2a', 0.5),
+  batten: finish('#9a7352', 0.5),
+  amber: finish('#5c3214', 0.07),
+  darkGlass: finish('#27301d', 0.07),
   oak: finish('#b38d66', 0.5),
   teak: finish('#a87a50', 0.6),
-  sofa: finish('#8f9093', 0.95),
-  sofaDark: finish('#7a7b7f', 0.95),
-  aubergine: finish('#532f45', 0.8),
+  sofa: finish('#94918d', 0.95, 0.12),
+  sofaDark: finish('#7d7a77', 0.95, 0.12),
+  aubergine: finish('#532f45', 0.8, 0.5),
   beige: finish('#c3b19a', 0.92),
   headGrey: finish('#97979b', 0.88),
   charcoal: finish('#43454a', 0.9),
-  bedding: finish('#f3f1ed', 0.95),
-  throwTaupe: finish('#a5988a', 0.95),
+  bedding: finish('#f3f1ed', 0.95, 1),
+  drape: finish('#ddd3c4', 0.92, 0.45),
+  throwTaupe: finish('#a5988a', 0.95, 0.2),
+  ochre: finish('#a87a45', 0.92, 0.1),
   cream: finish('#e7ddcc', 0.95),
   cushionGrey: finish('#84868a', 0.95),
   blindTaupe: finish('#75695f', 0.9),
@@ -101,6 +116,27 @@ export type Lamp = { day: number; color: V3; power: number } & (
   | { kind: 'strip'; p0: V3; u: V3; v: V3 }
   | { kind: 'globe'; at: V3; radius: number }
 );
+
+/** Places on the sheet of prints in pixels: left, top, width, height. */
+const SHEET = 1280;
+export const PRINT = {
+  coast: [0, 0, 1024, 448],
+  forms: [0, 448, 320, 448],
+  lines: [320, 448, 320, 448],
+  dunes: [640, 448, 320, 448],
+  palm: [960, 448, 320, 448],
+  lattice: [0, 896, 384, 384],
+  stripe: [384, 896, 384, 384],
+  net: [768, 896, 512, 384],
+} as const satisfies Record<string, readonly [number, number, number, number]>;
+export type Print = keyof typeof PRINT;
+
+/** Texture window of a print, a hair inside its edges: left, bottom, width, height. */
+export function printWindow(print: Print): [number, number, number, number] {
+  const [x, y, w, h] = PRINT[print];
+  const e = 1.5;
+  return [(x + e) / SHEET, 1 - (y + h - e) / SHEET, (w - 2 * e) / SHEET, (h - 2 * e) / SHEET];
+}
 
 export interface MirrorPlane {
   id: number;
@@ -189,6 +225,22 @@ export class Kit {
     this.frame.with(new Matrix4().makeRotationX((degrees * Math.PI) / 180).setPosition(x, y, z), fn);
   }
 
+  /** Marble top cut from a single slab. The long side follows the longer way of the stone. */
+  slabTop(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void {
+    const b = this.use('stoneWhite', { ...F.plain, rough: 0.16, metal: 1 });
+    const [w, d] = [x1 - x0, z1 - z0];
+    // The window stays inside one tile of the painted stone.
+    const wide = w > d;
+    const uv = [0.27, 0.03, 0.27 + Math.min(0.2, (wide ? d : w) / 2.4), 0.03 + Math.min(0.42, (wide ? w : d) / 2.4)] as const;
+    if (wide) b.rect([x1, y1, z1], [0, 0, -d], [-w, 0, 0], { uv, density: 0.8 });
+    else b.rect([x0, y1, z1], [w, 0, 0], [0, 0, -d], { uv, density: 0.8 });
+    const edge = [0.27, 0.03, 0.45, 0.04] as const;
+    b.rect([x0, y0, z1], [w, 0, 0], [0, y1 - y0, 0], { uv: edge, density: 0.8 });
+    b.rect([x1, y0, z1], [0, 0, -d], [0, y1 - y0, 0], { uv: edge, density: 0.8 });
+    b.rect([x0, y0, z0], [0, 0, d], [0, y1 - y0, 0], { uv: edge, density: 0.8 });
+    b.rect([x0, y0, z0], [w, 0, 0], [0, 0, d], { uv: edge, density: 0.5 });
+  }
+
   /** Rolls around the local z axis. */
   roll(x: number, y: number, z: number, degrees: number, fn: () => void): void {
     this.frame.with(new Matrix4().makeRotationZ((degrees * Math.PI) / 180).setPosition(x, y, z), fn);
@@ -239,8 +291,9 @@ export class Kit {
   }
 
   /** Scatter cushion standing in the local xy plane, thickest in the middle. */
-  pillow(b: MeshBuilder, w: number, h: number, t: number, seed = 0): void {
-    const n = 12;
+  pillow(b: MeshBuilder, w: number, h: number, t: number, seed = 0, piping: Finish = F.cream, print?: Print): void {
+    const n = 14;
+    const [u0, v0, su, sv] = print ? printWindow(print) : [0, 0, w / 0.55, h / 0.55];
     for (const side of [1, -1]) {
       b.surface(
         n,
@@ -253,9 +306,18 @@ export class Kit {
           const y = (h / 2) * v * (1 - 0.06 * (1 - u * u) * v * v);
           return [x, y, side * (t / 2) * edge * (1 + 0.1 * noise(u * 2.2 + seed * 7, v * 2.2, side))];
         },
-        { uv: [1, 1] },
+        { uv: [su, sv, u0, v0] },
       );
     }
+    // Piping around the seam.
+    const seam = Array.from({ length: 41 }, (_, i): V3 => {
+      const a = (i / 40) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const r = 1 / Math.max(Math.abs(c), Math.abs(s));
+      const [u, v] = [c * r, s * r];
+      return [(w / 2) * u * (1 - 0.06 * (1 - v * v) * u * u), (h / 2) * v * (1 - 0.06 * (1 - u * u) * v * v), 0];
+    });
+    this.use('fabric', piping).tube(seam, 0.0042, 6, false);
   }
 
   /** Thin leaf that arches outwards from the origin. */
@@ -298,9 +360,18 @@ export class Kit {
 
   /** Flat looking glass from corner `p0` along `u` and `v`; its id selects the live reflection. */
   mirror(id: number, look: Finish, p0: V3, u: V3, v: V3): void {
+    this.glass(id, look, (b) => b.rect(p0, u, v));
+  }
+
+  /** Round looking glass in the local xy plane, facing +z. */
+  roundMirror(id: number, look: Finish, r: number): void {
+    this.tilt(0, 0, 0, 90, () => this.glass(id, look, (b) => b.disc(0, 0, 0, r, 56)));
+  }
+
+  private glass(id: number, look: Finish, draw: (b: MeshBuilder) => void): void {
     const b = this.use('mirror', look).set('aFinish', look.rough, id);
     const first = b.vertexCount;
-    b.rect(p0, u, v);
+    draw(b);
     const corners = Array.from({ length: b.vertexCount - first }, (_, i) => [0, 1, 2].map((k) => b.position[(first + i) * 3 + k]));
     const min = [0, 1, 2].map((k) => Math.min(...corners.map((c) => c[k]))) as unknown as V3;
     const max = [0, 1, 2].map((k) => Math.max(...corners.map((c) => c[k]))) as unknown as V3;

@@ -203,13 +203,16 @@ export interface BrandConfig {
 export interface ProjectConfig {
   id: string;
   brand: BrandConfig;
+  /** What and where the development is, in a sentence or two. */
+  about: Localized;
   languages: readonly Lang[];
   defaultLanguage: Lang;
   contact: ContactConfig;
   buildings: readonly BuildingConfig[];
   /** The building visitors explore. */
   mainBuilding: string;
-  tours: readonly TourConfig[];
+  /** At least one: the page, the floor panel and the way in are built around it. */
+  tours: readonly [TourConfig, ...TourConfig[]];
   cameras: readonly CameraPreset[];
   scenes: PageScenes;
   amenities: readonly AmenityConfig[];

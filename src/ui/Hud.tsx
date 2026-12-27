@@ -1,16 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { floorByLevel, project, tour, unitById } from '../config/index.ts';
+import { floorByLevel, mainBuilding, project, tour, unitById } from '../config/index.ts';
 import { useTexts } from '../i18n/index.ts';
 import { useApp } from '../state/store.ts';
 import { rig } from '../three/camera/rig.ts';
 import { anchorOf, unitAreas } from '../three/exterior/massing.ts';
-import { mainBuilding } from '../config/index.ts';
 import { followers, goToRoom, stick } from '../three/interior/controls.ts';
 import { APARTMENT } from '../three/interior/place.ts';
 import { labels, type Pin } from '../three/labels.ts';
 import { stage } from '../three/stage.ts';
 import { freeOn, isTourLevel, massing } from './facts.ts';
-import { FloorPicker } from './FloorPicker.tsx';
+import { FloorPicker, StoreyFace } from './FloorPicker.tsx';
 import { useCompact, useTouch } from './hooks.ts';
 import { IconMinus, IconPlus, IconReset } from './icons.tsx';
 import { PlanDrawing } from './PlanDrawing.tsx';
@@ -53,7 +52,7 @@ function UnitPin({ id, x, y, z }: { id: string; x: number; y: number; z: number 
   return (
     <button ref={pin} type="button" className={withTour ? 'pin pin--tour' : 'pin'} data-active={active || undefined} aria-label={`${t.floor.unit(id)}, ${t.status[unit.status]}`} onClick={() => selectUnit(id)} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: id })} onPointerLeave={() => set({ hoverUnit: null })}>
       {!withTour && <i className="window" data-status={unit.status} />}
-      {id.replace(/^.*-/, '')}
+      {withTour ? id : id.replace(/^.*-/, '')}
       {withTour && <span>{t.floors.tour}</span>}
     </button>
   );
@@ -87,7 +86,12 @@ function FloorTip({ touch }: { touch: boolean }) {
       el.style.visibility = event.target instanceof Element && event.target.closest('[data-stage]') ? 'visible' : 'hidden';
     };
     document.addEventListener('pointermove', follow);
-    return () => document.removeEventListener('pointermove', follow);
+    // A tap on the touch screen of a laptop comes without a move.
+    document.addEventListener('pointerdown', follow);
+    return () => {
+      document.removeEventListener('pointermove', follow);
+      document.removeEventListener('pointerdown', follow);
+    };
   }, [touch]);
   // On the page the card belongs to the picture of the building and leaves with the next scroll.
   useEffect(() => {
@@ -101,6 +105,7 @@ function FloorTip({ touch }: { touch: boolean }) {
   return (
     <div ref={tip} className={touch ? 'tip tip--card' : 'tip'} role="status">
       <strong>{t.floors.floor(level)}</strong>
+      <StoreyFace floor={floor} />
       <span>{t.floors.count(freeOn(floor), floor.units.length)}</span>
       {isTourLevel(level) && <span>{t.explorer.tourPin(tour.unit)}</span>}
       <span className="note">{t.floors.note}</span>
@@ -113,30 +118,68 @@ function FloorTip({ touch }: { touch: boolean }) {
   );
 }
 
+/** The camera views. The filled plate slides along to the chosen one while the camera flies there. */
+function Views() {
+  const { t, say, lang } = useTexts();
+  const chosen = useApp((s) => (s.astray ? null : s.preset));
+  const list = useRef<HTMLDivElement>(null);
+  const plate = useRef<HTMLDivElement>(null);
+  const cameras = project.cameras.filter((c) => !c.hidden);
+  useLayoutEffect(() => {
+    const place = () => {
+      const button = list.current!.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!button) return;
+      const right = list.current!.offsetWidth - button.offsetLeft - button.offsetWidth;
+      plate.current!.style.clipPath = `inset(0 ${right}px 0 ${button.offsetLeft}px round 2px)`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(list.current!);
+    return () => observer.disconnect();
+  }, [chosen, lang]);
+  return (
+    <div className="views" role="group" aria-label={t.explorer.views}>
+      <div className="views__list" ref={list}>
+        {cameras.map((c) => (
+          <button key={c.id} type="button" className="tool" aria-pressed={chosen === c.id} onClick={(event) => {
+            event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+            useApp.getState().flyTo(c.id);
+          }}>
+            {say(c.label)}
+          </button>
+        ))}
+        <div className="views__chosen" ref={plate} aria-hidden="true" data-on={chosen ? '' : undefined}>
+          {cameras.map((c) => (
+            <span key={c.id}>{say(c.label)}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Explorer({ touch, compact }: { touch: boolean; compact: boolean }) {
-  const { t, say } = useTexts();
-  const preset = useApp((s) => s.preset);
+  const { t } = useTexts();
   const turned = useApp((s) => s.turned);
   // The card of a tapped floor takes the place of the hint.
   const tapped = useApp((s) => touch && s.hoverLevel !== null);
-  const { flyTo } = useApp.getState();
+  const { flyTo, selectUnit } = useApp.getState();
   return (
     <div className="hud" role="region" aria-label={t.explorer.label}>
       <div className="rail">
+        <p className="rail__head" aria-hidden="true">
+          <span>{t.nav.floors}</span>
+          <span>{t.status.available}</span>
+        </p>
         <FloorPicker compact />
+        <button type="button" className="rail__tour" onClick={() => selectUnit(tour.unit)}>
+          {t.explorer.tourPin(tour.unit)}
+        </button>
       </div>
       <div className="dock">
         {!turned && !tapped && <p className="hint">{touch ? t.explorer.hintTouch : t.explorer.hintMouse}</p>}
         <div className="dock__row">
-          <div className="views" role="group" aria-label={t.explorer.views}>
-            {project.cameras
-              .filter((c) => !c.hidden)
-              .map((c) => (
-                <button key={c.id} type="button" className="tool" aria-pressed={preset === c.id} onClick={() => flyTo(c.id)}>
-                  {say(c.label)}
-                </button>
-              ))}
-          </div>
+          <Views />
           {!compact && (
             <div className="zoom">
               <button type="button" className="tool" aria-label={t.explorer.zoomOut} title={t.explorer.zoomOut} onClick={() => rig.zoom(1.18)}>
@@ -243,7 +286,7 @@ function Help({ touch, onClose }: { touch: boolean; onClose: () => void }) {
           </p>
         </>
       )}
-      <button type="button" className="link" onClick={onClose}>
+      <button type="button" className="tool" onClick={onClose}>
         {t.tour.closeHelp}
       </button>
     </div>
@@ -271,7 +314,7 @@ function TourHud({ touch, compact }: { touch: boolean; compact: boolean }) {
     return (
       <div className="hud hud--flight" role="status">
         {!ready ? (
-          <p className="hint">{t.tour.preparing}</p>
+          <p className="hint hint--busy">{t.tour.preparing}</p>
         ) : (
           <button type="button" className="button button--quiet" onClick={() => rig.finish()}>
             {t.tour.skip}

@@ -1,3 +1,38 @@
+/* Everything on the model is cut from one sheet: ivory, a hairline around it, a dark slab below, like a storey */
+.place,
+.rail,
+.dock__row,
+.hint,
+.tip,
+.rooms,
+.help,
+.tool.help-toggle,
+.bar:not([data-view='home']) .tools {
+  border-bottom: var(--slab) solid var(--color-slab);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-plate);
+}
+
+/* Hairline between the groups of one plate */
+.where,
+.dock__row > * + *,
+.bar:not([data-view='home']) .tools > * + * {
+  position: relative;
+}
+
+.where::before,
+.dock__row > * + *::before,
+.bar:not([data-view='home']) .tools > * + *::before {
+  content: '';
+  position: absolute;
+  top: 24%;
+  bottom: 24%;
+  left: calc(-1 * var(--space-2xs));
+  width: 1px;
+  background: var(--color-rule);
+}
+
 /* Top bar */
 .bar {
   position: fixed;
@@ -22,7 +57,11 @@
 }
 
 .bar:not([data-view='home']) {
-  padding-inline: var(--space-lg);
+  top: var(--edge);
+  justify-content: space-between;
+  gap: var(--space-md);
+  height: auto;
+  padding-inline: var(--edge);
 }
 
 .bar__brand {
@@ -42,17 +81,60 @@
 }
 
 .bar nav a {
+  position: relative;
   padding-block: 0.65rem;
   font-weight: 500;
   text-decoration: none;
 }
 
+.bar nav a::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0.4rem;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-out);
+}
+
+.bar nav a[aria-current]::after {
+  transform: none;
+}
+
 @media (hover: hover) {
-  .bar nav a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.35em;
+  .bar nav a:hover::after {
+    transform: none;
   }
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-2xs);
+}
+
+/* Block, floor or room */
+.where {
+  display: grid;
+  min-width: 0;
+  padding: 0 var(--space-md) 0 var(--space-sm);
+  line-height: 1.25;
+  white-space: nowrap;
+  animation: arrive 320ms linear both;
+}
+
+.where strong {
+  font: 400 var(--text-lg) / 1.2 var(--font-display);
+}
+
+.where span {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
 }
 
 .tools {
@@ -61,25 +143,25 @@
 }
 
 .bar:not([data-view='home']) .tools {
-  margin-left: auto;
+  padding: var(--space-2xs);
 }
 
 .langs,
-.views,
 .zoom,
 .panel__steps {
   display: flex;
 }
 
 .tool,
-.back {
+.back,
+.views__chosen span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0 0.7rem;
+  padding: 0 0.8rem;
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: none;
@@ -93,54 +175,50 @@
   padding: 0;
 }
 
+.back {
+  padding-left: 0.65rem;
+}
+
+.back .icon {
+  transition: transform 260ms var(--ease-out);
+}
+
 @media (hover: hover) {
   .tool:hover,
   .back:hover {
-    background: var(--color-paper-3);
+    background: var(--color-paper-2);
+  }
+
+  .back:hover .icon {
+    transform: translateX(-3px);
   }
 }
 
-.tool[aria-pressed='true'] {
-  background: var(--color-ink);
-  color: var(--color-paper);
+.tool:active,
+.back:active {
+  background: var(--color-paper-3);
+}
+
+/* Inside a plate the outline has to stay within its edge */
+:is(.place, .tools, .dock__row, .rooms, .rail) button:focus-visible {
+  outline-offset: -2px;
+}
+
+.langs .tool {
+  color: var(--color-ink-2);
 }
 
 .langs .tool[aria-pressed='true'] {
-  background: none;
-  color: inherit;
+  color: var(--color-ink);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.4em;
 }
 
 .tool:disabled {
+  background: none;
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-/* Over the model every control is a small plate, like the signs on the building */
-:is(.bar:not([data-view='home']), .dock) :is(.tool--text, .langs, .views, .zoom, .back),
-.bar:not([data-view='home']) .tools > .tool,
-.dock__row > .tool,
-.help-toggle {
-  background-color: var(--color-paper);
-}
-
-@media (hover: hover) {
-  :is(.bar:not([data-view='home']), .dock) :is(.tool, .back):hover,
-  .help-toggle:hover {
-    background-color: var(--color-paper-3);
-  }
-}
-
-.dock .tool[aria-pressed='true'] {
-  background-color: var(--color-ink);
-}
-
-@media (hover: hover) {
-  .dock .tool[aria-pressed='true']:hover {
-    background-color: var(--color-ink);
-  }
 }
 
 /* Explorer */
@@ -165,11 +243,43 @@
 .rail {
   position: absolute;
   top: 50%;
-  left: var(--space-lg);
-  width: 8.25rem;
-  padding: var(--space-sm) var(--space-sm) var(--space-xs);
-  background: var(--color-paper);
+  left: var(--edge);
+  width: var(--rail);
+  padding: var(--space-sm);
   transform: translateY(-50%);
+}
+
+.rail__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-2xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+/* Goes straight to the home that can be walked through */
+.rail__tour {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition: background-color var(--dur-short);
+}
+
+@media (hover: hover) {
+  .rail__tour:hover {
+    background: var(--color-ink-2);
+  }
+}
+
+.rail__tour:active {
+  transform: translateY(1px);
 }
 
 .picker--compact {
@@ -177,12 +287,19 @@
 }
 
 .picker--compact .storey {
-  grid-template-columns: 1.5rem minmax(0, 1fr);
+  grid-template-columns: 1.6rem minmax(0, 1fr) 1.6rem;
   height: 2.125rem;
 }
 
 .picker--compact .storey__number {
   font-size: var(--text-md);
+}
+
+.picker--compact .storey__free {
+  padding: 0 0 0.15rem;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .picker--compact .storey__face {
@@ -207,18 +324,18 @@
 }
 
 .picker--compact .picker__ground {
-  margin: 0 0 0 var(--space-lg);
-  padding: 0.35rem 0 0.2rem;
+  margin: 0;
+  padding: 0.5rem 0 0.7rem 1.6rem;
   border: 0;
-  text-align: center;
 }
 
 .dock {
   position: absolute;
-  right: var(--space-lg);
-  bottom: var(--space-lg);
-  left: calc(8.25rem + var(--space-lg) * 2);
+  right: var(--edge);
+  bottom: var(--edge);
+  left: calc(var(--rail) + var(--edge) * 2);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-sm);
   pointer-events: none;
@@ -232,12 +349,58 @@
   display: flex;
   gap: var(--space-xs);
   max-width: 100%;
+  padding: var(--space-2xs);
+}
+
+.views {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.views__list {
+  position: relative;
+  display: flex;
+  width: max-content;
+}
+
+/* The same words on ink, cut down to the chosen view */
+.views__chosen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+  transition: clip-path 460ms var(--ease-out), opacity 200ms linear;
+}
+
+.views__chosen[data-on] {
+  opacity: 1;
 }
 
 .hint {
-  padding: 0.55rem var(--space-md);
-  background: var(--color-paper);
+  padding: 0.6rem var(--space-md);
   font-size: 0.9375rem;
+}
+
+/* Something is still being built; the slab below fills again and again */
+.hint--busy {
+  position: relative;
+}
+
+.hint--busy::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: calc(-1 * var(--slab));
+  left: 0;
+  height: var(--slab);
+  background: var(--color-lit);
+  transform-origin: left;
+  animation: fill 1.6s var(--ease-out) infinite;
 }
 
 .pins {
@@ -257,7 +420,7 @@
   gap: 0.4rem;
   min-height: 2rem;
   padding: 0 0.6rem;
-  border: 1px solid var(--color-paper);
+  border: 1px solid var(--color-rule);
   border-radius: var(--radius);
   background: var(--color-paper);
   font-size: var(--text-sm);
@@ -269,13 +432,19 @@
 }
 
 .pin[data-active] {
+  z-index: 1;
   border-color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
 }
 
 @media (hover: hover) {
   .pin:hover {
     border-color: var(--color-ink);
   }
+}
+
+.pin:active {
+  background: var(--color-paper-3);
 }
 
 .pin--tour {
@@ -292,16 +461,46 @@
   }
 }
 
+.pin--tour:active {
+  background: var(--color-ink-2);
+}
+
+/* On the whole building the label stands clear of the home and points at its lit window */
+[data-view='explore'] .pin--tour {
+  margin-top: -3.5rem;
+}
+
+[data-view='explore'] .pin--tour::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 2.25rem;
+  background: var(--color-ink);
+}
+
+[data-view='explore'] .pin--tour::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 1.9rem);
+  left: calc(50% - 0.25rem);
+  width: 0.5rem;
+  height: 0.7rem;
+  border: 1px solid var(--color-ink);
+  background: var(--color-lit);
+}
+
 .tip {
   position: fixed;
   z-index: var(--z-overlay);
   top: 0;
   left: 0;
   display: grid;
-  min-width: 11rem;
+  min-width: 13rem;
   padding: var(--space-sm) var(--space-md);
-  background: var(--color-paper);
   font-size: var(--text-sm);
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -309,12 +508,33 @@
   font: 400 var(--text-xl) / 1.2 var(--font-display);
 }
 
+.tip .storey__face {
+  width: auto;
+  height: 1.75rem;
+  margin: var(--space-2xs) 0.2rem var(--space-xs);
+  padding: 0 0.3rem 0.25rem;
+}
+
+.tip .storey__face::after {
+  height: 0.25rem;
+}
+
+.tip .window {
+  height: 1rem;
+}
+
+.tip .window[data-tour] {
+  outline-width: 1px;
+  outline-offset: 1px;
+}
+
 .tip--card {
-  inset: auto var(--space-md) var(--space-md);
+  inset: auto var(--edge) var(--edge);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 var(--space-md);
   padding: var(--space-md);
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -323,12 +543,17 @@
 }
 
 .tip--card .button {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 5;
   grid-column: 2;
 }
 
 [data-view='explore'] .tip--card {
-  bottom: 9.25rem;
+  bottom: calc(var(--edge) + var(--plate) * 2 + var(--space-md));
+}
+
+/* The card of a tapped floor takes the place of the hint */
+.tip--card ~ .hud .hint {
+  display: none;
 }
 
 /* Opened floor */
@@ -340,10 +565,11 @@
   align-content: start;
   gap: var(--space-lg);
   width: var(--panel);
-  padding: calc(var(--bar) + var(--space-lg)) var(--space-lg) var(--space-lg);
+  padding: var(--space-xl) var(--space-lg) var(--space-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-paper);
+  box-shadow: -1px 0 0 var(--color-rule);
   scrollbar-width: thin;
   animation: slide-in 460ms var(--ease-out) both;
 }
@@ -370,8 +596,12 @@
   gap: var(--space-md);
 }
 
+.panel__head p {
+  color: var(--color-ink-2);
+}
+
 .panel__steps .tool {
-  border-color: var(--color-rule);
+  border-color: var(--color-line);
 }
 
 .panel__steps .tool + .tool {
@@ -380,7 +610,11 @@
 
 .homes {
   display: grid;
-  margin-inline: calc(-1 * var(--space-sm));
+  border-block: 1px solid var(--color-rule);
+}
+
+.homes li + li {
+  border-top: 1px solid var(--color-rule);
 }
 
 .home {
@@ -390,11 +624,11 @@
   gap: var(--space-sm);
   width: 100%;
   min-height: 2.875rem;
-  padding: 0 var(--space-sm);
+  padding: 0 var(--space-xs);
   border: 0;
-  border-radius: var(--radius);
   background: none;
   text-align: left;
+  transition: background-color var(--dur-short);
 }
 
 .home__id {
@@ -411,6 +645,11 @@
   font-size: var(--text-sm);
 }
 
+.home[data-status='sold'] :is(.home__id, .home__status) {
+  color: var(--color-ink-2);
+  font-weight: 400;
+}
+
 .home[data-hover] {
   background: var(--color-paper-2);
 }
@@ -419,6 +658,14 @@
   .home:hover {
     background: var(--color-paper-2);
   }
+}
+
+.home:active {
+  background: var(--color-paper-3);
+}
+
+.home:focus-visible {
+  outline-offset: -2px;
 }
 
 .home[data-tour] {
@@ -448,6 +695,8 @@
 
 .link--back {
   min-height: 2.75rem;
+  margin-top: calc(-1 * var(--space-sm));
+  margin-bottom: calc(-1 * var(--space-sm));
   text-decoration: none;
 }
 
@@ -455,11 +704,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-top: calc(-1 * var(--space-sm));
+  margin-top: calc(-1 * var(--space-md));
 }
 
 .unit h3 {
-  margin-bottom: calc(-1 * var(--space-sm));
+  margin-bottom: calc(-1 * var(--space-md));
 }
 
 .unit__actions {
@@ -478,12 +727,11 @@
 
 .rooms {
   position: absolute;
-  bottom: var(--space-lg);
-  left: var(--space-lg);
+  bottom: var(--edge);
+  left: var(--edge);
   display: flex;
   gap: var(--space-md);
   padding: var(--space-sm);
-  background: var(--color-paper);
   transition: opacity 240ms linear;
 }
 
@@ -511,7 +759,7 @@
 
 .rooms button {
   width: 100%;
-  min-height: 2rem;
+  min-height: 2.125rem;
   padding: 0 var(--space-sm);
   border: 0;
   border-radius: var(--radius);
@@ -519,12 +767,17 @@
   font-size: 0.9375rem;
   text-align: left;
   white-space: nowrap;
+  transition: background-color var(--dur-short);
 }
 
 @media (hover: hover) {
   .rooms button:hover {
-    background: var(--color-paper-3);
+    background: var(--color-paper-2);
   }
+}
+
+.rooms button:active {
+  background: var(--color-paper-3);
 }
 
 .rooms button[aria-current] {
@@ -539,16 +792,19 @@
 
 .help {
   position: absolute;
-  bottom: var(--space-lg);
+  bottom: var(--edge);
   left: 50%;
   display: grid;
   justify-items: start;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   width: max-content;
   max-width: min(27rem, calc(100% - 2rem));
   padding: var(--space-md) var(--space-lg);
-  background: var(--color-paper);
   transform: translateX(-50%);
+}
+
+.help .tool {
+  border-color: var(--color-ink);
 }
 
 .help__keys {
@@ -582,8 +838,16 @@ kbd {
 
 .help-toggle {
   position: absolute;
-  right: var(--space-lg);
-  bottom: var(--space-lg);
+  right: var(--edge);
+  bottom: var(--edge);
+  min-height: var(--plate);
+  padding-inline: var(--space-md);
+}
+
+@media (hover: hover) {
+  .tool.help-toggle:hover {
+    background: var(--color-paper-2);
+  }
 }
 
 .sight {
@@ -600,7 +864,7 @@ kbd {
 
 .stick {
   position: absolute;
-  bottom: 5.5rem;
+  bottom: calc(var(--edge) + var(--plate) + var(--space-md));
   left: var(--space-lg);
   display: grid;
   place-items: center;
@@ -610,6 +874,8 @@ kbd {
   border-radius: 50%;
   background: var(--color-shade);
   touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .stick i {
@@ -714,15 +980,72 @@ kbd {
   }
 }
 
+/* The opened floor keeps its panel to itself; the tools stand beside it */
+@media (min-width: 860px) {
+  .bar[data-view='floor'] {
+    right: var(--panel);
+  }
+}
+
+@media (min-width: 860px) and (max-width: 1100px) {
+  .bar[data-view='floor'] .where {
+    display: none;
+  }
+
+  /* The help stands beside the list of rooms */
+  .help {
+    right: var(--edge);
+    left: auto;
+    transform: none;
+  }
+}
+
+/* Low windows, for example a large phone held sideways: the list of floors scrolls in itself */
+@media (min-width: 860px) and (max-height: 640px) {
+  .rail {
+    top: calc(var(--edge) * 1.5 + var(--plate));
+    bottom: var(--edge);
+    overflow-y: auto;
+    transform: none;
+  }
+}
+
+/* Wide touch screens: ring on the left, rooms and the card of a floor on the right */
+@media (min-width: 860px) and (pointer: coarse) {
+  .rooms {
+    right: var(--edge);
+    left: auto;
+  }
+
+  .help {
+    right: auto;
+    left: 11rem;
+    transform: none;
+  }
+
+  .help-toggle {
+    right: auto;
+    left: var(--edge);
+  }
+
+  .tip--card {
+    left: auto;
+    width: 24rem;
+  }
+}
+
 @media (max-width: 859px) {
-  .bar,
-  .bar:not([data-view='home']) {
+  .bar {
     gap: var(--space-sm);
     padding-inline: var(--space-md);
   }
 
   .bar__brand svg {
     width: 6.75rem;
+  }
+
+  .where {
+    display: none;
   }
 
   .tool--text span {
@@ -733,42 +1056,47 @@ kbd {
     clip-path: inset(50%);
   }
 
-  .bar[data-view='home']:not([data-solid]) :is(.tool--text, .langs) {
+  .bar[data-view='home']:not([data-solid]) .tools {
+    border-radius: var(--radius);
     background: var(--color-paper);
   }
 
   /* Floors become one row of numbers, ground on the left */
   .rail {
     top: auto;
-    right: 0;
-    bottom: 4.75rem;
-    left: 0;
+    right: var(--edge);
+    bottom: calc(var(--edge) + var(--plate) + var(--space-xs));
+    left: var(--edge);
     width: auto;
-    padding: 0 var(--space-md);
-    background: none;
-    overflow-x: auto;
-    scrollbar-width: none;
+    padding: var(--space-2xs);
     transform: none;
   }
 
   .rail .picker {
     display: flex;
     flex-direction: row-reverse;
-    justify-content: flex-end;
-    width: max-content;
-    background: var(--color-paper);
+  }
+
+  .rail .picker li {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .rail .storey {
-    display: grid;
     grid-template-columns: 1fr;
-    align-items: center;
-    justify-items: center;
-    width: 2.75rem;
+    place-items: center;
     height: 2.75rem;
+    border-radius: var(--radius);
   }
 
+  .rail .storey__number {
+    padding: 0;
+  }
+
+  .rail__head,
+  .rail__tour,
   .rail .storey__face,
+  .rail .storey__free,
   .rail .picker__ground {
     display: none;
   }
@@ -784,24 +1112,21 @@ kbd {
   }
 
   .dock {
-    right: 0;
-    bottom: var(--space-md);
-    left: 0;
-    justify-items: start;
-    gap: 4.25rem;
+    left: var(--edge);
+    gap: calc(var(--plate) + var(--space-md));
   }
 
   .dock .hint {
-    justify-self: center;
-    margin-inline: var(--space-md);
     font-size: var(--text-sm);
+    text-align: center;
   }
 
   .dock__row {
     width: 100%;
-    padding-inline: var(--space-md);
-    overflow-x: auto;
-    scrollbar-width: none;
+  }
+
+  .views {
+    flex: 1;
   }
 
   .pin:not(.pin--tour) {
@@ -818,13 +1143,14 @@ kbd {
     width: auto;
     height: 42svh;
     gap: var(--space-md);
-    padding: var(--space-lg) var(--space-md) var(--space-lg);
+    padding: var(--space-lg) var(--space-md);
+    box-shadow: 0 -1px 0 var(--color-rule);
     animation-name: rise-in;
   }
 
   .panel[data-unit] {
     height: 50svh;
-    padding-top: var(--space-sm);
+    padding-top: var(--space-md);
   }
 
   .panel h2 {
@@ -835,36 +1161,50 @@ kbd {
     gap: var(--space-md);
   }
 
+  .unit__status {
+    margin-top: calc(-1 * var(--space-sm));
+  }
+
+  /* The way into the apartment comes first; below the plan it would lie under the edge of the sheet */
+  .unit:has(> .plan) > :is(.plan, .figures, .unit__actions ~ *) {
+    order: 1;
+  }
+
   .rooms {
-    right: 0;
-    bottom: var(--space-md);
-    left: 0;
-    padding: 0 var(--space-md);
-    background: none;
+    right: var(--edge);
+    padding: var(--space-2xs);
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .rooms ul {
     display: flex;
-    background: var(--color-paper);
   }
 
   .rooms button {
     min-height: 2.75rem;
-    padding-inline: var(--space-md);
   }
 
   .help {
-    top: calc(var(--bar) + var(--space-xs));
+    top: calc(var(--edge) + var(--plate) + var(--space-sm));
     bottom: auto;
-    width: calc(100% - 2rem);
+    width: calc(100% - var(--edge) * 2);
+    max-width: none;
     padding: var(--space-md);
   }
 
   .help-toggle {
-    right: var(--space-md);
-    bottom: 5.5rem;
+    bottom: calc(var(--edge) + var(--plate) + var(--space-md));
+  }
+}
+
+/* Phones held sideways: the help stands to the right of the ring */
+@media (max-width: 859px) and (max-height: 500px) {
+  .help {
+    right: var(--edge);
+    left: 11rem;
+    width: auto;
+    transform: none;
   }
 }
 

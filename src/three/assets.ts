@@ -34,10 +34,10 @@ const once = <T>(key: string, load: () => Promise<T>): Promise<T> => {
   return entry;
 };
 
-export const texture = (name: string, options: { repeat?: boolean } = {}): Promise<Texture> =>
+export const texture = (name: string, options: { repeat?: boolean; data?: boolean } = {}): Promise<Texture> =>
   once(`texture:${name}`, async () => {
     const map = await twice(() => loader.loadAsync(asset(`textures/${name}.webp`)));
-    map.colorSpace = SRGBColorSpace;
+    map.colorSpace = options.data ? NoColorSpace : SRGBColorSpace;
     map.anisotropy = 8;
     if (options.repeat ?? true) map.wrapS = map.wrapT = RepeatWrapping;
     return map;
@@ -83,8 +83,10 @@ export interface InteriorAssets {
   tile: Texture;
   linen: Texture;
   wood: Texture;
-  cushion: Texture;
+  prints: Texture;
   rug: Texture;
+  /** Fine relief for every surface. */
+  grain: Texture;
   /** Baked light: two atlases and two colours per vertex. */
   day: Texture | null;
   night: Texture | null;
@@ -127,7 +129,7 @@ const rooms = (): Promise<RawApartment> =>
 
 export const interiorAssets = (): Promise<InteriorAssets> =>
   once('interior', async () => {
-    const [marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, cushion, rug, day, night, vertices, built] = await Promise.all([
+    const [marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, prints, rug, grain, day, night, vertices, built] = await Promise.all([
       texture('marble-floor'),
       texture('travertine'),
       texture('stone-dark'),
@@ -136,12 +138,13 @@ export const interiorAssets = (): Promise<InteriorAssets> =>
       texture('tile-grey'),
       texture('linen'),
       texture('wood'),
-      texture('cushion'),
+      texture('prints', { repeat: false }),
       texture('rug', { repeat: false }),
+      texture('grain', { data: true }),
       lightmap('interior-day'),
       lightmap('interior-night'),
       bytes('baked/interior.bin'),
       rooms(),
     ]);
-    return { marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, cushion, rug, day, night, vertices, rooms: built };
+    return { marble, stone, stoneDark, stoneWhite, stoneBlack, tile, linen, wood, prints, rug, grain, day, night, vertices, rooms: built };
   });

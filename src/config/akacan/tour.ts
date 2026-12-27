@@ -27,6 +27,6 @@ export const cornerTour: TourConfig = {
     { id: 'bed1', label: { en: 'Main bedroom', tr: 'Ebeveyn yatak odası' }, position: [3.1, -9.05], heading: -150 },
     { id: 'bed2', label: { en: 'Second bedroom', tr: 'İkinci yatak odası' }, position: [4.4, -10.35], heading: 28 },
     { id: 'bath', label: { en: 'Bathroom', tr: 'Banyo' }, position: [1.4, -11.45], heading: 14 },
-    { id: 'loggia', label: { en: 'Loggia', tr: 'Balkon' }, position: [3.7, 1.05], heading: 150 },
+    { id: 'loggia', label: { en: 'Loggia', tr: 'Balkon' }, position: [4.35, 0.95], heading: 122 },
   ],
 };

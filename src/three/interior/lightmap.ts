@@ -4,7 +4,7 @@ import { INTERIOR, INTERIOR_PARTS, type InteriorPart, type Kit } from './kit.ts'
 // Layout of the baked light. The bake script and the browser run the same code on the same
 // geometry, so only pixels and bytes are stored, never coordinates.
 
-export const ATLAS_SIZE = 1024;
+export const ATLAS_SIZE = 1536;
 const GUTTER = 2;
 
 export const atlasParts = INTERIOR_PARTS.filter((p) => INTERIOR[p].light === 'atlas');

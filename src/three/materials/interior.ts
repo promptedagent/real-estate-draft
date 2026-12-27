@@ -65,6 +65,12 @@ export const interiorUniforms = {
   uInside: { value: 0 },
   /** 1 while the storey is seen from above without its ceiling. */
   uOpened: { value: 0 },
+  /** Fine relief for every surface: red and green lean it, blue is a speckle. */
+  uGrain: { value: grey as Texture },
+  /** 1 when the device can afford relief, joints and worn polish. */
+  uFine: { value: 1 },
+  /** Sharpest to softest picture of a room, in mipmap levels. */
+  uRoomLods: { value: 7 },
 };
 
 const VERTEX = /* glsl */ `
@@ -116,6 +122,9 @@ uniform vec3 uPoche;
 uniform float uBaked;
 uniform float uOpened;
 uniform float uInside;
+uniform sampler2D uGrain;
+uniform float uFine;
+uniform float uRoomLods;
 uniform highp sampler2DShadow uSunMap;
 uniform mat4 uSunMatrix;
 uniform vec3 uSunLight;
@@ -170,7 +179,7 @@ vec3 toBox(vec3 r, vec3 lo, vec3 hi, vec3 at) {
 }
 
 vec3 roomView(vec3 r, float rough) {
-  float lod = clamp(sqrt(rough), 0.0, 1.0) * 6.0;
+  float lod = clamp(sqrt(rough), 0.0, 1.0) * uRoomLods;
   vec3 a = textureLod(uRoomA, toBox(r, uBoxMinA, uBoxMaxA, uBoxAtA), lod).rgb;
   if (uRoomMix < 0.001) return a;
   return mix(a, textureLod(uRoomB, toBox(r, uBoxMinB, uBoxMaxB, uBoxAtB), lod).rgb, uRoomMix);
@@ -182,6 +191,30 @@ vec2 gloss(float rough, float facing) {
   float a = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y;
   return vec2(-1.04, 1.04) * a + r.zw;
 }
+
+/** Leans a surface along the two axes of the plane it mostly lies in. */
+vec3 lean(vec3 n, vec2 d) {
+  vec3 a = abs(n);
+  vec3 t = a.y > max(a.x, a.z) ? vec3(d.x, 0.0, d.y) : a.x > a.z ? vec3(0.0, d.y, d.x) : vec3(d.x, d.y, 0.0);
+  return normalize(n + t);
+}
+
+vec2 onPlane(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  return a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy;
+}
+
+#ifdef WEAVE
+/** Turns a change of height from pixel to pixel into a leaning surface (Mikkelsen 2010). */
+vec3 emboss(vec3 n, vec2 dh) {
+  vec3 sx = dFdx(vWorldP);
+  vec3 sy = dFdy(vWorldP);
+  vec3 r1 = cross(sy, n);
+  vec3 r2 = cross(n, sx);
+  float det = dot(sx, r1);
+  return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2) + n * 1e-9);
+}
+#endif
 
 void finish(vec3 color, float alpha) {
   gl_FragColor = vec4(color, alpha);
@@ -197,7 +230,12 @@ void main() {
   #if defined(GLOW)
   float on = mix(vFinish.x, 1.0, uNight);
   vec3 lit = vTint * (vFinish.y > 0.0 ? 1.5 : 5.0) * on;
-  finish(mix(vec3(0.62, 0.60, 0.56), lit, clamp(on, 0.0, 1.0)), 1.0);
+  if (vFinish.y > 0.0) {
+    // Cloth and opal glass: brightest where the bulb is, darker towards the rim.
+    float weave = texture2D(uGrain, onPlane(vWorldP, n) * vec2(5.0, 9.0)).b - 0.5;
+    lit *= (0.62 + 0.62 * exp(-pow((vMapUv.y - 0.45) * 2.3, 2.0))) * (0.8 + 0.28 * max(-dot(eye, n), 0.0)) * (1.0 + weave * 0.1);
+  }
+  finish(vec3(0.62, 0.60, 0.56) * (1.0 - 0.6 * on) + lit, 1.0);
 
   #elif defined(GLASS)
   if (vFinish.x > 0.5) {
@@ -222,15 +260,109 @@ void main() {
   #else
   // Pictures are read before anything returns early, because they need screen derivatives.
   vec3 albedo = vTint;
-  #ifdef USE_TEXTURE
+  float rough = vFinish.x;
+  float metal = vFinish.y;
+  vec3 m = n;
+  vec2 smear = vec2(0.0);
+  float matt = 0.0;
+  vec2 spot = onPlane(vWorldP, n);
+
+  #ifdef WEAVE
+  // Cloth has no metal in it; the second value makes the threads finer instead.
+  #ifdef CLOTH
+  vec2 st = vMapUv * (1.0 + 2.4 * metal);
+  float fine = 1.0 - 0.55 * metal;
+  metal = 0.0;
+  #else
+  vec2 st = vMapUv;
+  float fine = 1.0;
+  #endif
+  vec3 weave = texture2D(uTexture, st).rgb;
+  if (uFine > 0.5) {
+    vec2 dx = dFdx(st);
+    vec2 dy = dFdy(st);
+    vec2 dh = vec2(textureGrad(uTexture, st + dx, dx, dy).g, textureGrad(uTexture, st + dy, dx, dy).g) - weave.g;
+    m = emboss(m, dh * RELIEF);
+    vec3 crumple = (texture2D(uGrain, spot * PILE.x).rgb - 0.5) * fine;
+    m = lean(m, crumple.rg * PILE.y);
+    albedo *= 1.0 + crumple.b * 0.16;
+  }
+  albedo *= weave;
+  #elif defined(USE_TEXTURE)
   albedo *= texture2D(uTexture, vMapUv).rgb;
   #endif
+
+  #ifdef TILE
+  if (uFine > 0.5) {
+    // Metres along the texture, the tile this point belongs to and the way to its nearest edge.
+    vec2 q = vMapUv * SPAN;
+    vec2 qx = dFdx(q);
+    vec2 qy = dFdy(q);
+    float pixel = max(length(qx), length(qy));
+    q.x += mod(floor(q.y / TILE.y) + 1.0, 2.0) * BOND * TILE.x;
+    vec2 cell = floor(q / TILE);
+    q -= cell * TILE;
+    vec2 edge = min(q, TILE - q);
+    float away = min(edge.x, edge.y);
+    // Table tops are cut from one slab; their finish says so.
+    float whole = step(0.5, metal);
+    metal = 0.0;
+    float near = smoothstep(4.0, 1.0, pixel / JOINT) * (1.0 - whole);
+    matt = (1.0 - smoothstep(JOINT * 0.5 - pixel * 0.5, JOINT * 0.5 + pixel * 0.5, away)) * near;
+    float turn = qx.x * qy.y - qy.x * qx.y;
+    vec3 sx = dFdx(vWorldP);
+    vec3 sy = dFdy(vWorldP);
+    vec3 T = (sx * qy.y - sy * qx.y) / turn;
+    vec3 B = (sy * qx.x - sx * qy.x) / turn;
+    // Rounded arris, and no two tiles lie perfectly level.
+    float arris = smoothstep(JOINT * 1.7, JOINT * 0.4, away) * near;
+    vec2 to = edge.x < edge.y ? vec2(q.x < TILE.x * 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, q.y < TILE.y * 0.5 ? -1.0 : 1.0);
+    vec2 level = fract(sin(vec2(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)))) * 43758.55) - 0.5;
+    vec3 speck = texture2D(uGrain, vMapUv * SPAN * 2.7).rgb - 0.5;
+    vec3 cloud = texture2D(uGrain, vMapUv * SPAN * 0.31).rgb - 0.5;
+    level *= 1.0 - whole;
+    vec2 tip = to * arris * 0.35 + level * 0.007 + speck.rg * HONED;
+    m = normalize(n + T * tip.x + B * tip.y);
+    smear = level * 0.011 + (speck.rg + cloud.rg * 0.6) * HONED * 0.35;
+    albedo *= (1.0 + (speck.b * 0.11 + cloud.b * 0.05)) * (1.0 - matt * 0.22);
+    rough = mix(clamp(rough * (1.0 + cloud.b * 0.9), 0.02, 1.0), 0.85, matt);
+  }
+  #elif defined(PLASTER)
+  if (uFine > 0.5) {
+    // Rolled paint: a fine stipple, and a hand that was not perfectly even.
+    vec3 stipple = texture2D(uGrain, spot * 2.3).rgb - 0.5;
+    vec3 broad = texture2D(uGrain, spot * 0.23).rgb - 0.5;
+    m = lean(m, stipple.rg * 0.085 + broad.rg * 0.012);
+    albedo *= 1.0 + stipple.b * 0.022 + broad.b * 0.016;
+  }
+  #elif defined(PLAIN)
+  if (uFine > 0.5) {
+    if (metal > 0.6 && rough > 0.2) {
+      // Brushed along the longer way.
+      float brush = texture2D(uGrain, spot * vec2(0.9, 23.0)).b - 0.5;
+      albedo *= 1.0 + brush * 0.13;
+      rough = clamp(rough + brush * 0.1, 0.05, 1.0);
+      m = lean(m, vec2(0.0, brush * 0.03));
+    } else {
+      vec3 skin = texture2D(uGrain, spot * 3.1).rgb - 0.5;
+      m = lean(m, skin.rg * (0.001 + 0.06 * rough * rough));
+      rough = clamp(rough * (1.0 + skin.b * 0.4), 0.03, 1.0);
+      albedo *= 1.0 + skin.b * 0.07 * (1.0 - metal);
+    }
+  }
+  #elif defined(SLAB)
+  if (uFine > 0.5) {
+    vec3 speck = texture2D(uGrain, spot * 3.7).rgb - 0.5;
+    m = lean(m, speck.rg * 0.005);
+    rough = clamp(rough * (1.0 + speck.b * 0.8), 0.03, 1.0);
+    albedo *= 1.0 + speck.b * 0.16;
+  }
+  #endif
+
   if (!gl_FrontFacing) {
     finish(uPoche * mix(1.0, 0.35, uNight), 1.0);
     return;
   }
-  float rough = vFinish.x;
-  float metal = vFinish.y;
 
   #ifdef ATLAS
   vec3 day = textureLod(uDayMap, vLight, 0.0).rgb;
@@ -244,27 +376,43 @@ void main() {
   vec3 light = mix(day, night, uNight) * LIGHT_RANGE;
   if (uBaked < 0.5) light = mix(vec3(0.62, 0.62, 0.63), vec3(0.42, 0.33, 0.25), uNight) * (0.8 + 0.2 * n.y) * (0.92 + 0.08 * n.x);
 
-  float sun = max(dot(n, uSun), 0.0) * pow(max(0.0, 1.0 - uNight * 1.25), 1.6);
-  if (sun > 0.001) light += uSunLight * sun * sunlight(vWorldP, n) * 0.8;
+  // Stored light has no direction. Relief is shaded as if it came from the windows by day and
+  // from the ceiling by night, which is where most of it does come from.
+  vec3 key = normalize(mix(vec3(0.45, 0.7, 0.62), vec3(0.12, 1.0, 0.16), uNight));
+  light *= clamp(1.0 + 1.15 * dot(m - n, key), 0.45, 1.6);
+
+  float daylight = pow(max(0.0, 1.0 - uNight * 1.25), 1.6);
+  float glint = 0.0;
+  if (daylight > 0.001 && dot(n, uSun) > 0.0) {
+    float exposed = sunlight(vWorldP, n) * daylight;
+    light += uSunLight * max(dot(m, uSun), 0.0) * exposed * 0.8;
+    // Sunlight on lacquer, timber and stone.
+    float tight = 2.0 / max(pow(rough, 3.0), 0.004);
+    glint = pow(max(dot(m, normalize(uSun - eye)), 0.0), tight) * (tight + 2.0) * 0.011 * exposed * (1.0 - matt);
+  }
   light *= 1.0 + 0.35 * uOpened * (1.0 - 0.4 * uNight);
 
-  float facing = clamp(-dot(eye, n), 0.0, 1.0);
+  float facing = clamp(-dot(eye, m), 0.0, 1.0);
+  #ifdef CLOTH
+  // Loose fibres catch the light along the outline.
+  albedo = mix(albedo, albedo * 1.45 + 0.03, pow(1.0 - facing, 2.5));
+  #endif
   vec2 g = gloss(rough, facing);
-  vec3 share = mix(vec3(0.04), albedo, metal) * g.x + g.y;
+  vec3 share = (mix(vec3(0.04), albedo, metal) * g.x + g.y) * (1.0 - matt * 0.8);
   vec3 seen;
   #ifdef POLISHED
   if (uFloorOn > 0.5) {
     vec4 at = uFloorMatrix * vec4(vWorldP, 1.0);
-    seen = textureLod(uFloorView, at.xy / at.w, 1.0).rgb;
-  } else seen = roomView(reflect(eye, n), rough);
+    seen = textureLod(uFloorView, at.xy / at.w + smear, uFine > 0.5 ? 0.3 + rough * 9.0 : 1.0).rgb;
+  } else seen = roomView(reflect(eye, m), rough);
   #else
-  seen = roomView(reflect(eye, n), rough);
+  seen = roomView(reflect(eye, m), rough);
   #endif
   // Corners that receive little light do not mirror bright windows either.
   float open = clamp(dot(light, vec3(0.2126, 0.7152, 0.0722)) * 2.2, 0.0, 1.0);
   seen *= mix(1.0, open, smoothstep(0.05, 0.4, rough) * 0.8);
 
-  finish(albedo * (1.0 - metal) * light * (1.0 - share) + seen * share, 1.0);
+  finish(albedo * (1.0 - metal) * light * (1.0 - share) + seen * share + uSunLight * glint * share, 1.0);
   #endif
 }
 `;
@@ -292,19 +440,26 @@ export function createInteriorMaterials(textures: InteriorTextures, level: numbe
       ...options,
     });
   };
+  /** Tiles as they are painted in the texture: size and joint in metres, shift of every other row. */
+  const tiled = (part: InteriorPart, width: number, height: number, joint: number, honed: number, bond = 0) => {
+    const spec = INTERIOR[part];
+    return { TILE: `vec2(${width.toFixed(3)}, ${height.toFixed(3)})`, SPAN: ('tile' in spec ? spec.tile : 1).toFixed(3), JOINT: joint.toFixed(4), HONED: honed.toFixed(4), BOND: bond.toFixed(2) };
+  };
+  /** Height of the relief in metres, then size and depth of the creases or the pile. */
+  const woven = (relief: number, crease: number, depth: number) => ({ WEAVE: '', RELIEF: relief.toFixed(5), PILE: `vec2(${crease.toFixed(2)}, ${depth.toFixed(3)})` });
   return {
-    plaster: make('plaster', {}),
-    marble: make('marble', { POLISHED: '' }, { side: FrontSide }),
-    deck: make('deck', {}, { side: FrontSide }),
-    stoneDark: make('stoneDark', {}, { side: FrontSide }),
-    stoneWhite: make('stoneWhite', {}),
-    tileGrey: make('tileGrey', {}, { side: FrontSide }),
-    stoneBlack: make('stoneBlack', {}),
-    solid: make('solid', {}),
-    fabric: make('fabric', {}),
-    wood: make('wood', {}),
-    cushion: make('cushion', {}),
-    rug: make('rug', {}, { side: FrontSide }),
+    plaster: make('plaster', { PLASTER: '' }),
+    marble: make('marble', { POLISHED: '', ...tiled('marble', 1.2, 0.6, 0.0034, 0.004) }, { side: FrontSide }),
+    deck: make('deck', tiled('deck', 0.8, 0.4, 0.005, 0.11, 0.5), { side: FrontSide }),
+    stoneDark: make('stoneDark', tiled('stoneDark', 1.2, 0.6, 0.004, 0.03), { side: FrontSide }),
+    stoneWhite: make('stoneWhite', tiled('stoneWhite', 0.6, 1.2, 0.003, 0.008)),
+    tileGrey: make('tileGrey', tiled('tileGrey', 0.6, 0.6, 0.005, 0.06), { side: FrontSide }),
+    stoneBlack: make('stoneBlack', { SLAB: '' }),
+    solid: make('solid', { PLAIN: '' }),
+    fabric: make('fabric', { CLOTH: '', ...woven(0.0035, 1.7, 0.16) }),
+    wood: make('wood', woven(0.0003, 2.1, 0.02)),
+    print: make('print', woven(0.0009, 9.0, 0.24)),
+    rug: make('rug', woven(0.004, 5.2, 0.42), { side: FrontSide }),
     mirror: make('mirror', { MIRROR: '' }),
     glass: make('glass', { GLASS: '' }, { transparent: true, premultipliedAlpha: true, depthWrite: false }),
     glow: make('glow', { GLOW: '' }),

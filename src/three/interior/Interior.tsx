@@ -16,6 +16,8 @@ import { APARTMENT } from './place.ts';
 import { roomAt, ROOMS, type Rect } from './plan.ts';
 import { LAYER, MirrorView, renderSunMap, RoomView } from './reflections.ts';
 
+/** Edge of the pictures that blurred reflections read from, in pixels. */
+const ROOM_PICTURE = 256;
 const PLACE = new Vector3(APARTMENT.x, APARTMENT.y, APARTMENT.z);
 const UP = new Vector3(0, 1, 0);
 const sight = new Frustum();
@@ -40,10 +42,11 @@ function createModel(assets: InteriorAssets): Model {
     tileGrey: assets.tile,
     fabric: assets.linen,
     wood: assets.wood,
-    cushion: assets.cushion,
+    print: assets.prints,
     rug: assets.rug,
   };
   const materials = createInteriorMaterials(textures, tour.level);
+  shared.uGrain.value = assets.grain;
   if (assets.day && assets.night && baked) {
     shared.uDayMap.value = assets.day;
     shared.uNightMap.value = assets.night;
@@ -123,7 +126,7 @@ export default function Interior() {
   const quality = useApp((s) => s.quality);
   const assets = use(interiorAssets());
   const model = useMemo(() => createModel(assets), [assets]);
-  const views = useMemo(() => ({ floor: new MirrorView(LAYER.floorView, true), glass: new MirrorView(LAYER.roomView, false), rooms: [new RoomView(), new RoomView()] as const }), []);
+  const views = useMemo(() => ({ floor: new MirrorView(LAYER.floorView, true), glass: new MirrorView(LAYER.roomView, false), rooms: [new RoomView(ROOM_PICTURE), new RoomView(ROOM_PICTURE)] as const }), []);
   const state = useRef({ room: '', night: -1, turn: 0, fade: 1 });
 
   useEffect(() => {
@@ -180,6 +183,7 @@ export default function Interior() {
     const night = stage.night.value;
     const inside = rig.mode !== 'orbit';
     shared.uInside.value = inside ? 1 : 0;
+    shared.uFine.value = quality === 'low' ? 0 : 1;
     shared.uOpened.value = stage.floors.cut.value[tour.level] < 1e3 ? 1 : 0;
 
     // Reflections of the room: captured when the visitor changes rooms or the light changes.

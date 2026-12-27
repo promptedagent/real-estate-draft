@@ -160,7 +160,7 @@ function floors(k: Kit): void {
   const Z: V3 = [0, 0, -1];
   const up = (points: V2[]): V2[] => points.map(([x, z]): V2 => [x, -z]);
   const marble = k.use('marble', { ...F.plain, rough: 0.07 });
-  for (const outline of [FLOOR_LIVING, FLOOR_BED1, FLOOR_BED2]) marble.polygon(up(outline), [], [0, 0, 0], X, Z, 1.15);
+  for (const outline of [FLOOR_LIVING, FLOOR_BED1, FLOOR_BED2]) marble.polygon(up(outline), [], [0, 0, 0], X, Z, 1.6);
   k.use('tileGrey', { ...F.plain, rough: 0.35 }).polygon(up(FLOOR_BATH), [], [0, 0, 0], X, Z);
   k.use('deck', { ...F.plain, rough: 0.6 }).polygon(
     up([
@@ -188,7 +188,7 @@ function ceilings(k: Kit): void {
   const y = CEILING.dropped;
   const lip = 0.06;
   const cove = 0.15;
-  b.polygon(FLOOR_LIVING, [box(x0, z0, x1, z1)], [0, y, 0], X, Z);
+  b.polygon(FLOOR_LIVING, [box(x0, z0, x1, z1)], [0, y, 0], X, Z, 0.7);
   // Rim of the opening, the ledge behind it and the raised centre.
   b.rect([x0, y, z1], [0, 0, z0 - z1], [0, lip, 0]);
   b.rect([x1, y, z0], [0, 0, z1 - z0], [0, lip, 0]);
@@ -200,7 +200,7 @@ function ceilings(k: Kit): void {
   b.rect([a1, y + lip, c0], [0, 0, c1 - c0], [0, high, 0]);
   b.rect([a0, y + lip, c0], [a1 - a0, 0, 0], [0, high, 0]);
   b.rect([a1, y + lip, c1], [a0 - a1, 0, 0], [0, high, 0]);
-  b.polygon(box(a0, c0, a1, c1), [], [0, CEILING.top, 0], X, Z, 1.2);
+  b.polygon(box(a0, c0, a1, c1), [], [0, CEILING.top, 0], X, Z, 0.8);
   b.polygon(box(a0, -c1, a1, -c0), [box(x0, -z1, x1, -z0)], [0, y + lip, 0], X, [0, 0, -1], 0.5);
   // LED line lying on the ledge, hidden from below.
   const w = 0.03;
@@ -211,9 +211,9 @@ function ceilings(k: Kit): void {
   k.strip([a0 + s, ly, c0 + s], [a1 - a0 - 2 * s, 0, 0], [0, 0, -w], 1, { day: 0.42 });
   k.strip([a1 - s, ly, c1 - s], [a0 - a1 + 2 * s, 0, 0], [0, 0, w], 1, { day: 0.42 });
 
-  b.polygon(box(2.2, -9.72, 5.6, -6.12), [], [0, CEILING.bed, 0], X, Z);
-  b.polygon(box(2.2, -13.6, 5.6, -9.84), [], [0, CEILING.bed, 0], X, Z);
-  b.polygon(box(0, -13.6, 2.05, -10.97), [], [0, CEILING.bath, 0], X, Z);
+  b.polygon(box(2.2, -9.72, 5.6, -6.12), [], [0, CEILING.bed, 0], X, Z, 0.6);
+  b.polygon(box(2.2, -13.6, 5.6, -9.84), [], [0, CEILING.bed, 0], X, Z, 0.6);
+  b.polygon(box(0, -13.6, 2.05, -10.97), [], [0, CEILING.bath, 0], X, Z, 0.7);
 
   for (const x of [0.75, 2.05, 3.45, 4.85]) {
     k.downlight(x, y, -0.56);
@@ -357,8 +357,8 @@ function fittings(k: Kit): void {
   plate(5.3, 0.3, -9.72, 0);
   // Consumer unit and intercom beside the entrance.
   k.at(0, 1.72, -4.62, 90, () => {
-    k.use('solid', F.greyPanel).box(-0.16, -0.24, 0, 0.16, 0.24, 0.016, { skip: FACE.nz });
-    k.use('solid', F.greyPanel).box(-0.145, -0.225, 0.016, 0.145, 0.225, 0.022, { skip: FACE.nz });
+    k.use('solid', F.trim).box(-0.16, -0.24, 0, 0.16, 0.24, 0.016, { skip: FACE.nz });
+    k.use('solid', F.trim).box(-0.145, -0.225, 0.016, 0.145, 0.225, 0.022, { skip: FACE.nz });
     k.use('solid', F.black).box(0.115, -0.02, 0.022, 0.13, 0.02, 0.028, { skip: FACE.nz });
   });
   k.at(0, 1.5, -6.2, 90, () => {

@@ -1,4 +1,5 @@
 import { FACE, type V3 } from '../geometry/MeshBuilder.ts';
+import { bottle, picture, rug, vessel } from './decor.ts';
 import { F, type Finish, type Kit } from './kit.ts';
 
 // L-shaped kitchen and the utility end of the hall.
@@ -19,7 +20,7 @@ function base(k: Kit, units: readonly { from: number; to: number; rows: readonly
   k.use('solid', F.darkSteel).box(x0, 0.845, depth - 0.02, x1, 0.849, depth - 0.006, { skip: FACE.nz });
   for (const unit of units) {
     unit.rows.slice(0, -1).forEach((y, i) => {
-      front(k, F.black, unit.from, unit.to, y, unit.rows[i + 1], depth - 0.02);
+      front(k, F.graphite, unit.from, unit.to, y, unit.rows[i + 1], depth - 0.02);
       // Fine horizontal grooves, as on the photographed fronts.
       const lines = Math.floor((unit.rows[i + 1] - y) / 0.125);
       for (let j = 1; j <= lines; j++) {
@@ -28,6 +29,8 @@ function base(k: Kit, units: readonly { from: number; to: number; rows: readonly
       }
     });
   }
+  // Line of light under the overhang of the worktop.
+  k.strip([x0 + 0.02, 0.8785, depth + 0.004], [x1 - x0 - 0.04, 0, 0], [0, 0, 0.01], 0.34, { day: 0.6 });
 }
 
 /** Run along the bedroom wall. Local x is apartment x, z = 0 lies on the wall. */
@@ -44,7 +47,7 @@ function mainRun(k: Kit): void {
   // Oven under the hob.
   k.use('solid', F.blackGlass).box(3.603, 0.16, 0.56, 4.197, 0.7, 0.581, { skip: FACE.nz });
   k.use('solid', F.darkSteel).box(3.603, 0.705, 0.56, 4.197, 0.842, 0.581, { skip: FACE.nz });
-  front(k, F.black, 3.6, 4.2, 0.1, 0.16, 0.56);
+  front(k, F.graphite, 3.6, 4.2, 0.1, 0.16, 0.56);
   const bar = k.use('solid', F.steel);
   bar.tube([[3.67, 0.655, 0.622], [4.13, 0.655, 0.622]], 0.0085, 10);
   for (const x of [3.7, 4.1]) bar.box(x - 0.006, 0.648, 0.58, x + 0.006, 0.662, 0.622);
@@ -71,11 +74,35 @@ function mainRun(k: Kit): void {
   hood.box(3.602, 1.6, 0.012, 4.198, 1.7, 0.36, { skip: FACE.nz });
   hood.box(3.602, 1.575, 0.012, 4.198, 1.6, 0.47, { skip: FACE.nz });
   k.use('solid', F.darkSteel).box(3.66, 1.571, 0.05, 4.14, 1.575, 0.42, { skip: FACE.py });
-  k.strip([3.06, 1.476, 0.05], [0.53, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
-  k.strip([4.21, 1.476, 0.05], [1.02, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
+  k.strip([3.06, 1.4665, 0.27], [0.53, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
+  k.strip([4.21, 1.4665, 0.27], [1.02, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
+
+  // Towel over the bar of the oven.
+  const cloth = k.use('fabric', F.drape);
+  cloth.roundedBox(3.9, 0.515, 0.6345, 0.2, 0.3, 0.007, 0.003, { corner: 2, mid: 6, warp: (p) => [p[0], p[1], p[2] + Math.sin(p[0] * 60) * 0.0022] });
+  cloth.roundedBox(3.9, 0.56, 0.609, 0.2, 0.21, 0.006, 0.003, { corner: 2, mid: 4 });
+  cloth.roundedBox(3.9, 0.667, 0.622, 0.2, 0.012, 0.03, 0.006, { corner: 3 });
+
+  // Coffee machine in the corner, oil and vinegar beside the hob.
+  k.at(5.24, 0.92, 0.31, -38, () => {
+    const m = k.use('solid', F.steel);
+    m.roundedBox(0, 0.165, -0.07, 0.25, 0.31, 0.16, 0.012, { corner: 3 });
+    m.roundedBox(0, 0.275, 0.075, 0.25, 0.09, 0.15, 0.012, { corner: 3 });
+    m.roundedBox(0, 0.022, 0.07, 0.25, 0.036, 0.17, 0.008, { corner: 2 });
+    const d = k.use('solid', F.black);
+    d.box(-0.105, 0.0405, 0.0, 0.105, 0.043, 0.145);
+    d.cylinder(0, 0.085, 0.195, 0.232, 0.03, 0.03, 24, { bottom: true });
+    d.tube([[0, 0.212, 0.11], [0, 0.205, 0.2]], 0.0095, 10);
+    d.box(-0.08, 0.255, 0.15, 0.08, 0.3, 0.1525);
+    k.tilt(0.095, 0.277, 0.15, 90, () => k.use('solid', F.chrome).cylinder(0, 0, 0, 0.014, 0.012, 0.011, 18));
+    k.frame.at(0, 0.043, 0.085, 0, () => vessel(k, F.ceramic, 0.032, 0.055));
+    for (const x of [-0.06, 0.03]) k.frame.at(x, 0.32, -0.05, 0, () => vessel(k, F.ceramic, 0.034, 0.06));
+  });
+  k.frame.at(4.31, 0.92, 0.12, 0, () => bottle(k, F.darkGlass, 0.031, 0.29));
+  k.frame.at(4.385, 0.92, 0.16, 0, () => bottle(k, F.amber, 0.027, 0.23));
 
   // Kettle, boards and a jar of wooden spoons.
-  k.frame.at(4.62, 0.92, 0.26, 0, () => {
+  k.frame.at(4.7, 0.92, 0.26, 0, () => {
     k.loft(k.use('solid', F.steel), [{ y: 0.004, rx: 0.078 }, { y: 0.02, rx: 0.082 }, { y: 0.13, rx: 0.07 }, { y: 0.185, rx: 0.05 }, { y: 0.2, rx: 0.018 }], { seg: 26, rows: 3 });
     k.use('solid', F.black).tube([[0.045, 0.19, 0], [0.09, 0.2, 0], [0.112, 0.15, 0], [0.1, 0.07, 0], [0.078, 0.05, 0]], 0.008, 8);
     k.use('solid', F.steel).tube([[-0.066, 0.12, 0], [-0.1, 0.15, 0], [-0.118, 0.172, 0]], 0.011, 8);
@@ -127,20 +154,21 @@ function sideRun(k: Kit): void {
   });
   tap.tube(spout, 0.0115, 12);
   tap.tube([[mid + 0.02, 0.945, 0.062], [mid + 0.07, 0.975, 0.062]], 0.007, 8);
+  k.frame.at(mid + 0.2, 0.92, 0.055, 0, () => bottle(k, F.ceramic, 0.029, 0.17));
 
   // Upper cabinet beside the tall housing.
   k.use('solid', F.sage).box(X(-5.67), 1.48, 0, X(-4.42), 2.392, 0.33, { skip: FACE.nz });
   front(k, F.sage, X(-5.67), X(-5.05), 1.468, 2.392, 0.33);
   front(k, F.sage, X(-5.05), X(-4.42), 1.468, 2.392, 0.33);
-  k.strip([X(-5.6), 1.476, 0.05], [1.16, 0, 0], [0, 0, 0.012], 0.8, { day: 0.15 });
+  k.strip([X(-5.6), 1.4665, 0.27], [1.16, 0, 0], [0, 0, 0.014], 0.9, { day: 0.6 });
 
   // Housing with the dark fridge.
-  const h = k.use('solid', F.black);
+  const h = k.use('solid', F.graphite);
   h.box(X(-4.42), 0, 0.004, X(-4.39), 2.392, 0.62, { skip: FACE.nz });
   h.box(X(-3.65), 0, 0.004, X(-3.62), 2.392, 0.62, { skip: FACE.nz });
   h.box(X(-4.39), 1.86, 0.004, X(-3.65), 2.392, 0.6, { skip: FACE.nz | FACE.px | FACE.nx });
-  front(k, F.black, X(-4.39), X(-4.02), 1.86, 2.392, 0.6);
-  front(k, F.black, X(-4.02), X(-3.65), 1.86, 2.392, 0.6);
+  front(k, F.graphite, X(-4.39), X(-4.02), 1.86, 2.392, 0.6);
+  front(k, F.graphite, X(-4.02), X(-3.65), 1.86, 2.392, 0.6);
   const fridge = k.use('solid', F.darkSteel);
   fridge.box(X(-4.375), 0.05, 0.02, X(-3.665), 1.83, 0.56, { skip: FACE.nz });
   fridge.roundedBox(X(-4.02), 1.595, 0.59, 0.7, 0.46, 0.06, 0.012, { corner: 3 });
@@ -206,4 +234,7 @@ export function hall(k: Kit): void {
     k.loft(k.use('solid', F.ceramic), bottle, { seg: 18, rows: 1 });
   });
   k.use('fabric', F.mat).box(0.12, 0, -5.85, 0.72, 0.012, -5.1, { skip: FACE.ny });
+  // Runner and one large picture on the long wall opposite the wardrobe.
+  rug(k, 'rug', 0.98, -9.75, 1.78, -6.35, 'z');
+  k.at(2.05, 1.5, -7.72, -90, () => picture(k, 'dunes', 0.86, F.walnutFrame, 0.06));
 }

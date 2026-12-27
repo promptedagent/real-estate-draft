@@ -192,24 +192,24 @@ const textures: Record<string, () => Promise<void>> = {
 
   async 'stone-dark'() {
     const n = makeNoise(23);
-    const hair = strands(n, { angle: 2.3, gap: 0.17, wander: 1.2, jag: 0.35, salt: 5 });
-    const cross = strands(n, { angle: 0.9, gap: 0.46, wander: 1.4, jag: 0.5, salt: 29 });
-    const data = tiled(1024, { span: 2.4, tile: [1.2, 0.6], grout: 0.005, groutColor: hex('#aaa498'), seed: 9 }, (u, v, tint) => {
+    const hair = strands(n, { angle: 2.3, gap: 0.15, wander: 1.2, jag: 0.35, salt: 5 });
+    const cross = strands(n, { angle: 0.9, gap: 0.4, wander: 1.4, jag: 0.5, salt: 29 });
+    const data = tiled(1024, { span: 2.4, tile: [1.2, 0.6], grout: 0.004, groutColor: hex('#8f897e'), seed: 9 }, (u, v, tint) => {
       // The bed of the stone runs diagonally: everything is drawn out along it.
       const s = u * 0.67 - v * 0.74;
       const t = u * 0.74 + v * 0.67;
       const bend = n.fbm(s * 1.1, t * 0.9, FREE, 4) * 0.55;
-      const bed = clamp01(0.5 + n.fbm((s + bend) * 5.2, t * 1.5, FREE, 6) * 1.5);
-      const drift = clamp01(0.5 + n.fbm((s + bend) * 1.7 + 8, t * 0.8, FREE, 5) * 1.7);
-      const grain = n.fbm(u * 26, v * 26, FREE, 4);
-      let c = mixRgb(hex('#474239'), hex('#77705f'), bed);
-      c = mixRgb(c, hex('#5c4d40'), smooth(0.5, 0.95, drift) * 0.6);
-      c = mixRgb(c, hex('#8f8674'), smooth(0.6, 1, bed) * smooth(0.6, 0.2, drift) * 0.5);
+      const bed = clamp01(0.5 + n.fbm((s + bend) * 7.5, t * 2.1, FREE, 7) * 1.5);
+      const drift = clamp01(0.5 + n.fbm((s + bend) * 1.7 + 8, t * 0.8, FREE, 5) * 1.5);
+      const grain = n.fbm(u * 70, v * 70, FREE, 3);
+      let c = mixRgb(hex('#544e46'), hex('#756d60'), bed);
+      c = mixRgb(c, hex('#5e5044'), smooth(0.45, 0.95, drift) * 0.55);
+      c = mixRgb(c, hex('#8d8475'), smooth(0.72, 1, bed) * 0.45);
       const a = hair(u, v);
-      c = mixRgb(c, hex('#b1a793'), line(a.away, 0.0055) * a.power * 0.42);
+      c = mixRgb(c, hex('#c2b9a6'), line(a.away, 0.0034) * a.power * 0.7);
       const b = cross(u, v);
-      c = mixRgb(c, hex('#36302a'), line(b.away, 0.012 * (1 + grain)) * b.power * 0.45);
-      const lift = (tint - 0.5) * 9 + grain * 17;
+      c = mixRgb(c, hex('#d2c9b7'), line(b.away, 0.0042 * (1 + grain)) * b.power * 0.6);
+      const lift = (tint - 0.5) * 8 + grain * 22;
       return [c[0] + lift, c[1] + lift, c[2] + lift];
     });
     await save('stone-dark', data, 1024, 1024, 82);
@@ -217,37 +217,47 @@ const textures: Record<string, () => Promise<void>> = {
 
   async 'stone-white'() {
     const n = makeNoise(37);
-    const bold = strands(n, { angle: 0.7, gap: 0.62, wander: 1.5, jag: 0.8, salt: 7 });
-    const twig = strands(n, { angle: 1.5, gap: 0.075, wander: 1.7, salt: 13 });
-    const data = tiled(1024, { span: 2.4, tile: [0.6, 1.2], grout: 0.0035, groutColor: hex('#c9c5be'), seed: 3 }, (u, v) => {
-      const cloudy = clamp01(0.5 + n.fbm(u * 2.6, v * 2.6, FREE, 6) * 1.4);
-      let c = mixRgb(hex('#e8e5e0'), hex('#cfcac4'), cloudy * 0.85);
-      const rough = 1 + n.fbm(u * 14, v * 14, FREE, 4) * 1.7;
-      const a = bold(u, v);
-      const near = Math.exp(-((a.away / 0.07) ** 2)) * a.power;
-      c = mixRgb(c, hex('#a3969a'), line(a.away, 0.05 * rough) * a.power * 0.42);
-      c = mixRgb(c, hex('#3a262b'), line(a.away, (0.002 + 0.011 * a.power) * rough) * smooth(0.05, 0.6, a.power) * 0.92);
-      const b = twig(u, v);
-      c = mixRgb(c, hex('#4b3339'), line(b.away, 0.0055 * rough) * b.power * near * 0.95);
-      return c;
+    const broad = strands(n, { angle: 0.7, gap: 0.62, wander: 1.35, jag: 0.4, salt: 7 });
+    const hair = strands(n, { angle: 1.1, gap: 0.17, wander: 1.5, jag: 0.45, salt: 13 });
+    const data = tiled(1024, { span: 2.4, tile: [0.6, 1.2], grout: 0.003, groutColor: hex('#c9c5be'), seed: 3 }, (u, v, tint) => {
+      const cloudy = clamp01(0.5 + n.fbm(u * 2.2, v * 2.2, FREE, 6) * 1.3);
+      let c = mixRgb(hex('#eceae5'), hex('#dad6cf'), cloudy * 0.85);
+      const rough = 1 + n.fbm(u * 9, v * 9, FREE, 4) * 1.5;
+      const a = broad(u, v);
+      c = mixRgb(c, hex('#aca49a'), line(a.away, 0.11 * rough) * a.power * 0.5);
+      c = mixRgb(c, hex('#857b70'), line(a.away, (0.002 + 0.007 * a.power) * rough) * a.power * 0.6);
+      const b = hair(u, v);
+      c = mixRgb(c, hex('#a59c90'), line(b.away, 0.0038 * rough) * b.power * 0.5);
+      const lift = (tint - 0.5) * 4;
+      return [c[0] + lift, c[1] + lift, c[2] + lift];
     });
     await save('stone-white', data, 1024, 1024, 82);
   },
 
   async 'stone-black'() {
+    // Veins run in whole numbers of turns across the slab, so it repeats without a seam.
     const n = makeNoise(41);
-    const span = 4;
-    const data = paint(512, 512, (x, y) => {
-      const u = (x / 512) * span;
-      const v = (y / 512) * span;
-      const cloudy = clamp01(0.5 + n.fbm(u, v, span, 6) * 1.4);
-      let c = mixRgb(hex('#1a1a1c'), hex('#2b2b2d'), cloudy);
-      const bent = (u * 2 + v) / 4 + n.noise(u, v, span) * 0.28 + n.fbm(u * 2 + 1, v * 2, span * 2, 4) * 0.12;
-      const away = Math.abs(bent - Math.round(bent));
-      c = mixRgb(c, hex('#77736d'), line(away, 0.02) * 0.5 * smooth(0.05, 0.4, n.noise(u + 2, v + 1, span)));
-      return c;
+    const S = 1024;
+    const veins = [
+      { du: 1, dv: 2, bend: 0.42, width: 0.0042, colour: hex('#c4bdb0'), power: 0.62, salt: 1 },
+      { du: 3, dv: -1, bend: 0.36, width: 0.0035, colour: hex('#a59d8f'), power: 0.55, salt: 5 },
+      { du: 4, dv: 5, bend: 0.5, width: 0.003, colour: hex('#8a847a'), power: 0.45, salt: 9 },
+    ];
+    const data = paint(S, S, (x, y) => {
+      const [u, v] = [x / S, y / S];
+      const cloudy = clamp01(0.5 + n.fbm(u * 5, v * 5, 5, 6) * 1.3);
+      let c = mixRgb(hex('#19191a'), hex('#2a2a2b'), cloudy);
+      const speck = n.noise(u * 220, v * 220, 220) * 5;
+      for (const { du, dv, bend, width, colour, power, salt } of veins) {
+        const warp = n.fbm(u * 3 + salt, v * 3 + salt * 2, 3, 6) * bend + n.noise(u * 14, v * 14 + salt, 14) * 0.008;
+        const turn = u * du + v * dv + warp;
+        const away = Math.abs(turn - Math.round(turn)) / Math.hypot(du, dv);
+        const here = smooth(-0.12, 0.4, n.noise(u * 4 + salt * 3, v * 4 + salt, 4));
+        c = mixRgb(c, colour, (line(away, width * (0.35 + here)) * 0.9 + line(away, width * 5) * 0.14) * power * here);
+      }
+      return [c[0] + speck, c[1] + speck, c[2] + speck];
     });
-    await save('stone-black', data, 512, 512, 80);
+    await save('stone-black', data, S, S, 82);
   },
 
   async 'tile-grey'() {
@@ -277,7 +287,7 @@ const textures: Record<string, () => Promise<void>> = {
   },
 
   async linen() {
-    // Neutral weave; the material colour tints it.
+    // Neutral weave; the material colour tints it and its brightness doubles as relief.
     const n = makeNoise(71);
     const threads = 96;
     const data = paint(512, 512, (x, y) => {
@@ -289,11 +299,32 @@ const textures: Record<string, () => Promise<void>> = {
       const thread = over ? warp * (0.72 + 0.28 * weft) : weft * (0.72 + 0.28 * warp);
       const slubU = n.noise(Math.floor(u) * 0.37, (y / 512) * 8, 36, 8);
       const slubV = n.noise((x / 512) * 8, Math.floor(v) * 0.37 + 11, 8, 36);
-      const melange = n.fbm((x / 512) * 6, (y / 512) * 6, 6, 4);
-      const value = 214 + thread * 30 + (over ? slubU : slubV) * 26 + melange * 14;
+      const melange = n.fbm((x / 512) * 6, (y / 512) * 6, 6, 5);
+      const value = 208 + thread * 34 + (over ? slubU : slubV) * 16 + melange * 16;
       return [value, value - 1, value - 3];
     });
-    await save('linen', data, 512, 512, 74);
+    await save('linen', data, 512, 512, 76);
+  },
+
+  async grain() {
+    // Fine relief for every surface: red and green lean the surface, blue is a speckle.
+    const n = makeNoise(151);
+    const S = 256;
+    const height = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const [u, v] = [x / S, y / S];
+        height[y * S + x] = n.noise(u * 26, v * 26, 26) * 0.9 + n.noise(u * 52, v * 52 + 3, 52) * 0.55 + n.noise(u * 104, v * 104 + 7, 104) * 0.22;
+      }
+    }
+    const at = (x: number, y: number) => height[((y + S) % S) * S + ((x + S) % S)];
+    const data = paint(S, S, (x, y) => {
+      const lean = (a: number, b: number) => 128 + (a - b) * 150;
+      const [u, v] = [x / S, y / S];
+      const speck = n.noise(u * 90, v * 90, 90) * 0.34 + n.noise(u * 44, v * 44, 44) * 0.3 + n.fbm(u * 8, v * 8, 8, 3) * 0.5;
+      return [lean(at(x - 1, y), at(x + 1, y)), lean(at(x, y - 1), at(x, y + 1)), 128 + speck * 150];
+    });
+    await save('grain', data, S, S, 90);
   },
 
   async rug() {
@@ -319,16 +350,21 @@ const textures: Record<string, () => Promise<void>> = {
   async wood() {
     // Neutral grain running along v; tinted by the material colour.
     const n = makeNoise(97);
-    const data = paint(512, 512, (x, y) => {
-      const u = x / 512;
-      const v = y / 512;
-      const bend = n.fbm(u * 3, v * 2, 3, 3, 2) * 0.35;
-      const ring = 0.5 + 0.5 * Math.sin((u * 13 + bend * 9 + n.noise(u * 4, v, 4, 1) * 2) * Math.PI * 2);
-      const fibre = n.noise(u * 170, v * 6, 170, 6) * 0.5 + n.noise(u * 90, v * 3, 90, 3) * 0.5;
-      const value = 196 + ring * 34 + fibre * 42;
-      return [value, value * 0.985, value * 0.965];
+    const S = 1024;
+    const data = paint(S, S, (x, y) => {
+      const u = x / S;
+      const v = y / S;
+      const bend = n.fbm(u * 3, v * 2, 3, 4, 2) * 0.35;
+      const phase = u * 21 + bend * 4.4 + n.noise(u * 4, v, 4, 1) * 0.9;
+      const turn = phase - Math.floor(phase);
+      // Early wood fades slowly into a thin dark line of late wood.
+      const ring = Math.pow(turn, 2.2) * (1 - smooth(0.93, 1, turn));
+      const fibre = n.noise(u * 170, v * 6, 170, 6) * 0.5 + n.noise(u * 330, v * 9, 330, 9) * 0.5;
+      const pore = smooth(0.34, 0.62, n.noise(u * 300, v * 22, 300, 22)) * (0.35 + 0.65 * ring);
+      const value = 222 - ring * 36 + fibre * 26 - pore * 40;
+      return [value, value * 0.985, value * 0.962];
     });
-    await save('wood', data, 512, 512, 76);
+    await save('wood', data, S, S, 74);
   },
 
   async pavers() {
@@ -390,33 +426,142 @@ const textures: Record<string, () => Promise<void>> = {
     await save('lawn', data, 512, 512, 70);
   },
 
-  async cushion() {
-    // Loose botanical print for the sofa cushions.
-    const rand = random(19);
-    const S = 512;
-    const colours = ['#b5673f', '#c98a5b', '#5d6f70', '#7c8f8d', '#4a4d4d', '#8b8f79'];
-    const leaf = (x: number, y: number, l: number, w: number, a: number, fill: string) =>
-      `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C${w} ${-l * 0.3} ${w * 0.7} ${-l * 0.8} 0 ${-l}C${-w * 0.7} ${-l * 0.8} ${-w} ${-l * 0.3} 0 0Z" fill="${fill}"/>`;
-    let shapes = '';
-    for (let i = 0; i < 26; i++) {
-      const x = rand() * S;
-      const y = rand() * S;
-      const a = rand() * 360;
-      let sprig = '';
-      const count = 4 + Math.floor(rand() * 4);
-      const fill = colours[Math.floor(rand() * colours.length)];
-      for (let k = 0; k < count; k++) {
-        const side = k % 2 ? 1 : -1;
-        sprig += leaf(0, -k * 15, 28 + rand() * 12, 8 + rand() * 4, side * (38 + rand() * 18), fill);
+  async prints() {
+    // Everything with a motif on one sheet: pictures, cushions and a second rug. The places are
+    // listed in `PRINT` in src/three/interior/kit.ts.
+    const n = makeNoise(163);
+    const S = 1280;
+    const paper = (c: Rgb, x: number, y: number, amount = 7): Rgb => {
+      const g = n.noise(x * 0.43, y * 0.43, FREE) * amount + n.noise(x * 0.09, y * 0.21, FREE) * amount * 0.7;
+      return [c[0] + g, c[1] + g, c[2] + g];
+    };
+    type Shade = (u: number, v: number, x: number, y: number) => Rgb;
+
+    /** Hills, sea and a low sun, painted in broad strokes. */
+    const coast: Shade = (u, v, px, py) => {
+      const x = u * 2.286;
+      let c = mixRgb(hex('#ece2d0'), hex('#dcae80'), smooth(0.02, 0.52, v + n.fbm(x * 1.6, v * 7, FREE, 5) * 0.22));
+      const sun = Math.hypot(x - 1.52, v - 0.33);
+      c = mixRgb(c, hex('#f3dcb4'), Math.exp(-((sun / 0.3) ** 2)) * 0.5);
+      c = mixRgb(c, hex('#c8743f'), 1 - smooth(0.098, 0.103, sun));
+      const far = 0.47 + n.fbm(x * 1.3 + 3, 4, FREE, 5) * 0.12;
+      if (v > far) c = mixRgb(hex('#a6a49b'), hex('#c2b5a0'), smooth(far, 0.56, v));
+      if (v > 0.55) {
+        const stroke = n.fbm(x * 2.4, v * 46, FREE, 4);
+        c = mixRgb(hex('#7f908f'), hex('#4f666b'), clamp01((v - 0.55) * 3 + stroke * 0.9));
+        const glitter = Math.exp(-(((x - 1.52) / (0.1 + (v - 0.55) * 0.5)) ** 2)) * smooth(-0.05, 0.25, stroke);
+        c = mixRgb(c, hex('#e5bd8c'), glitter * 0.75);
       }
-      sprig += leaf(0, -count * 15 + 4, 30, 8, 0, fill);
-      sprig += `<path d="M0 12V${-count * 15}" stroke="${fill}" stroke-width="2.2" fill="none"/>`;
-      for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
-        if (x + ox > -90 && x + ox < S + 90 && y + oy > -90 && y + oy < S + 90) shapes += `<g transform="translate(${x + ox} ${y + oy}) rotate(${a})">${sprig}</g>`;
+      const hills: [number, number, number, string, string][] = [
+        [0.71, 0.2, 1.1, '#8d8069', '#a59475'],
+        [0.8, 0.22, 1.7, '#5f5a4b', '#7a7058'],
+        [0.92, 0.18, 1.3, '#33332d', '#49463a'],
+      ];
+      hills.forEach(([base, swing, scale, top, low], i) => {
+        const edge = base + n.fbm(x * scale + i * 7.3, i * 3.1, FREE, 6) * swing - (x < 1 ? (1 - x) * 0.1 : 0) * (i + 1) * 0.5;
+        if (v > edge) c = mixRgb(hex(top), hex(low), clamp01((v - edge) * 5 + n.fbm(x * 5, v * 24 + i, FREE, 4) * 0.8));
+      });
+      return paper(c, px, py);
+    };
+
+    /** Layers of sand and clay with thin bronze lines between them. */
+    const dunes: Shade = (u, v, px, py) => {
+      const f = v * 5.4 + n.fbm(u * 1.2 + 5, v * 1.1, FREE, 4) * 2.6 + u * 0.7;
+      const band = Math.floor(f);
+      const colours = ['#e8dfd0', '#cfb693', '#a9764f', '#8b8f83', '#dccbb0', '#4d4a45', '#c49a72'];
+      const c = mixRgb(hex(colours[((band % 7) + 7) % 7]), hex('#efe6d8'), clamp01((f - band) * 0.35 + n.fbm(u * 9, v * 40, FREE, 3) * 0.3));
+      return paper(mixRgb(c, hex('#a88350'), line(Math.min(f - band, band + 1 - f), 0.045)), px, py);
+    };
+
+    /** Height lines of an invented hill. */
+    const lines: Shade = (u, v, px, py) => {
+      const height = (a: number, b: number) => n.fbm(a * 1.5 + 2, b * 2.1 + 6, FREE, 3) * 15 - Math.hypot(a - 0.62, (b - 0.4) * 1.4) * 7;
+      const h = height(u, v);
+      const e = 1 / 900;
+      const slope = Math.hypot(height(u + e, v) - h, (height(u, v + e) - h) / 1.4) / e;
+      const away = Math.abs(h - Math.round(h)) / Math.max(2, slope);
+      const ground = mixRgb(hex('#ece4d6'), hex('#d8c6a8'), smooth(-3, 1.4, h));
+      const c = mixRgb(ground, hex('#b0693f'), 1 - smooth(0.088, 0.092, Math.hypot(u - 0.27, (v - 0.78) * 1.4)));
+      return paper(mixRgb(c, hex('#6b5238'), line(away, 0.0052) * 0.85), px, py);
+    };
+
+    /** An arch, a disc and a horizon. */
+    const forms: Shade = (u, v, px, py) => {
+      let c = hex('#ebe2d3');
+      const y = v * 1.4;
+      const [ax, ay] = [u - 0.43, y - 0.72];
+      if (y > 1.12) c = hex('#c7ab84');
+      const arch = (r: number) => (ay < 0 ? Math.hypot(ax, ay) < r : Math.abs(ax) < r) && y < 1.12;
+      if (arch(0.3)) c = hex('#8e9184');
+      if (arch(0.205)) c = hex('#d9c6a7');
+      if (arch(0.115)) c = hex('#4a4843');
+      if (Math.hypot(u - 0.71, y - 0.36) < 0.13) c = hex('#b8683d');
+      return paper(c, px, py, 9);
+    };
+
+    const plain = (colour: string): Shade => (_u, _v, px, py) => paper(hex(colour), px, py);
+    const thread = (px: number, py: number): number => (Math.sin(px * 1.9) + Math.sin(py * 1.9)) * 4 + n.noise(px * 0.3, py * 0.05, FREE) * 9;
+
+    /** Diamonds woven in two colours. */
+    const lattice: Shade = (u, v, px, py) => {
+      const [a, b] = [Math.abs(((u * 4) % 1) - 0.5), Math.abs(((v * 4) % 1) - 0.5)];
+      const ring = (a + b) * 4.5;
+      const c = mixRgb(hex('#a58d6e'), hex('#e6dccb'), smooth(0.42, 0.52, Math.abs((ring % 1) - 0.5) * 2));
+      const t = thread(px, py);
+      return [c[0] + t, c[1] + t, c[2] + t];
+    };
+
+    /** Bronze cloth with a group of fine lines near both sides. */
+    const stripe: Shade = (u, v, px, py) => {
+      const m = Math.min(u, 1 - u);
+      const on = [0.17, 0.2, 0.23, 0.32].some((at, i) => Math.abs(m - at) < (i === 3 ? 0.018 : 0.006));
+      const c = on ? hex('#e3d6bf') : hex('#8f6845');
+      const t = thread(px, py) * 1.3 + n.fbm(u * 7, v * 7, FREE, 3) * 16;
+      return [c[0] + t, c[1] + t, c[2] + t];
+    };
+
+    /** Ivory rug with a loose net of charcoal lines and a plain border. */
+    const net: Shade = (u, v, px, py) => {
+      const [x, y] = [u * 4 + n.fbm(u * 5, v * 5, FREE, 3) * 0.16, v * 3 + n.fbm(u * 5 + 9, v * 5, FREE, 3) * 0.16];
+      const [p, q] = [x + y, x - y];
+      const away = Math.min(Math.abs(p - Math.round(p)), Math.abs(q - Math.round(q)));
+      const pile = n.noise(px * 0.5, py * 0.5, FREE) * 9 + n.fbm(u * 6, v * 6, FREE, 4) * 16;
+      const inside = Math.min(u * 4, v * 3, 4 - u * 4, 3 - v * 3) > 0.14;
+      const c = mixRgb(hex('#ddd5c8'), hex('#5b544c'), inside ? line(away, 0.055) * 0.85 : 0);
+      return [c[0] + pile, c[1] + pile, c[2] + pile];
+    };
+
+    const sheet: [number, number, number, number, Shade][] = [
+      [0, 0, 1024, 448, coast],
+      [1024, 0, 256, 448, dunes],
+      [0, 448, 320, 448, forms],
+      [320, 448, 320, 448, lines],
+      [640, 448, 320, 448, dunes],
+      [960, 448, 320, 448, plain('#e9e1d3')],
+      [0, 896, 384, 384, lattice],
+      [384, 896, 384, 384, stripe],
+      [768, 896, 512, 384, net],
+    ];
+    const data = paint(S, S, (x, y) => {
+      const [cx, cy, w, h, shade] = sheet.find(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h)!;
+      return shade((x - cx + 0.5) / w, (y - cy + 0.5) / h, x, y);
+    });
+
+    // A palm leaf pressed on paper.
+    const leaf = (l: number, w: number) => `M0 0C${w} ${-l * 0.28} ${w * 0.72} ${-l * 0.78} 0 ${-l}C${-w * 0.72} ${-l * 0.78} ${-w} ${-l * 0.28} 0 0Z`;
+    let blades = '';
+    for (let i = 0; i < 26; i++) {
+      const t = i / 25;
+      const l = Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.16)) * 128 + 16;
+      for (const side of [-1, 1]) {
+        blades += `<path transform="translate(${160 + Math.sin(t * 1.4) * 16} ${392 - t * 300}) rotate(${side * (70 - t * 44)})" d="${leaf(l, 6.2)}" fill="${i % 3 ? '#66705c' : '#7f8670'}"/>`;
       }
     }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}"><rect width="100%" height="100%" fill="#d8d2c6"/>${shapes}</svg>`;
-    await sharp(Buffer.from(svg)).removeAlpha().webp({ quality: 78, effort: 6 }).toFile(`${OUT}/cushion.webp`);
+    const palm = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="448">${blades}<path d="M160 420Q160 240 176 84" stroke="#58604c" stroke-width="3.4" fill="none"/></svg>`;
+    await sharp(Buffer.from(data.buffer), { raw: { width: S, height: S, channels: 3 } })
+      .composite([{ input: Buffer.from(palm), left: 960, top: 448 }])
+      .webp({ quality: 80, effort: 6 })
+      .toFile(`${OUT}/prints.webp`);
   },
 
   async foliage() {

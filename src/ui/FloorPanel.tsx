@@ -6,8 +6,9 @@ import { bottomLevel, freeOn, topLevel } from './facts.ts';
 import { StatusLegend } from './FloorPicker.tsx';
 import { IconBack, IconDown, IconUp } from './icons.tsx';
 import { askAbout } from './Page.tsx';
+import { PlanDrawing } from './PlanDrawing.tsx';
 
-function UnitCard({ unit }: { unit: UnitConfig }) {
+function UnitCard({ unit, level }: { unit: UnitConfig; level: number }) {
   const { t, say, area, money } = useTexts();
   const webgl = useApp((s) => s.webgl);
   const { selectUnit, enterTour } = useApp.getState();
@@ -21,9 +22,10 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
       <h2 tabIndex={-1}>{t.floor.unit(unit.id)}</h2>
       <p className="unit__status">
         <i className="window" data-status={unit.status} />
-        {t.status[unit.status]}
+        {t.status[unit.status]}, {t.floors.floor(level)}
         <span className="note">({t.floor.sample})</span>
       </p>
+      {withTour && <PlanDrawing position="turned" label={t.apartment.plan(unit.id)} />}
       <p className="figures">
         <span>
           <b>{area(unit.area)}</b> {t.apartment.area}
@@ -35,17 +37,6 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
           <b>{unit.bathrooms}</b> {t.apartment.bathrooms(unit.bathrooms)}
         </span>
       </p>
-      <h3>{t.floor.features}</h3>
-      <ul className="features">
-        {unit.features.map((key) => (
-          <li key={key}>{t.features[key]}</li>
-        ))}
-      </ul>
-      {withTour && tour.listing && (
-        <p className="unit__price">
-          {t.apartment.listing}: <strong>{money(tour.listing.price)}</strong>, {t.apartment.homeValue(say(tour.listing.block), tour.listing.floor)}
-        </p>
-      )}
       <div className="unit__actions">
         {withTour && webgl && (
           <button type="button" className="button" onClick={() => enterTour()}>
@@ -71,6 +62,17 @@ function UnitCard({ unit }: { unit: UnitConfig }) {
           </p>
         )}
       </div>
+      <h3>{t.floor.features}</h3>
+      <ul className="features">
+        {unit.features.map((key) => (
+          <li key={key}>{t.features[key]}</li>
+        ))}
+      </ul>
+      {withTour && tour.listing && (
+        <p className="unit__price">
+          {t.apartment.listing}: <strong>{money(tour.listing.price)}</strong>, {t.apartment.homeValue(say(tour.listing.block), tour.listing.floor)}
+        </p>
+      )}
     </div>
   );
 }
@@ -97,7 +99,7 @@ export function FloorPanel() {
   return (
     <aside className="panel" ref={panel} data-unit={unit ? '' : undefined} aria-label={t.floors.floor(level)}>
       {unit ? (
-        <UnitCard unit={unit} />
+        <UnitCard unit={unit} level={level} />
       ) : (
         <>
           <header className="panel__head">
@@ -117,7 +119,7 @@ export function FloorPanel() {
           <ul className="homes" aria-label={t.floor.homes} onPointerLeave={() => set({ hoverUnit: null })}>
             {floor.units.map((u) => (
               <li key={u.id}>
-                <button type="button" className="home" data-hover={hover === u.id || undefined} data-tour={(webgl && u.id === tour.unit) || undefined} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: u.id })} onFocus={(e) => e.currentTarget.matches(':focus-visible') && set({ hoverUnit: u.id })} onBlur={() => set({ hoverUnit: null })} onClick={() => selectUnit(u.id)}>
+                <button type="button" className="home" data-hover={hover === u.id || undefined} data-status={u.status} data-tour={(webgl && u.id === tour.unit) || undefined} onPointerEnter={(e) => e.pointerType !== 'touch' && set({ hoverUnit: u.id })} onFocus={(e) => e.currentTarget.matches(':focus-visible') && set({ hoverUnit: u.id })} onBlur={() => set({ hoverUnit: null })} onClick={() => selectUnit(u.id)}>
                   <i className="window" data-status={u.status} />
                   <span className="home__id">{u.id}</span>
                   <span className="home__size">

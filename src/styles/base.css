@@ -131,6 +131,7 @@ button {
 }
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -147,15 +148,39 @@ button {
   transition: background-color var(--dur-short), border-color var(--dur-short), color var(--dur-short);
 }
 
+/* The slab under a button lights up like the one under a floor */
+.button::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  left: -1px;
+  height: var(--slab);
+  background: var(--color-lit);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 280ms var(--ease-out);
+}
+
 @media (hover: hover) {
-  .button:hover {
-    background: var(--color-ink-2);
-    border-color: var(--color-ink-2);
+  .button:not(:disabled):hover::after {
+    transform: none;
   }
 }
 
 .button:active {
   transform: translateY(1px);
+}
+
+.button[aria-busy]::after {
+  transform: none;
+  animation: fill 1.6s var(--ease-out) infinite;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .button:disabled {
@@ -170,11 +195,8 @@ button {
   color: var(--color-ink);
 }
 
-@media (hover: hover) {
-  .button--quiet:hover {
-    background: var(--color-paper-3);
-    border-color: var(--color-ink);
-  }
+.button--quiet::after {
+  background: var(--color-ink);
 }
 
 .link {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allUnits, levelOfUnit, mainBuilding } from '../src/config/index.ts';
+import { allUnits, levelOfUnit, mainBuilding, tour } from '../src/config/index.ts';
 import { fromHash, toHash } from '../src/state/route.ts';
 import { useApp } from '../src/state/store.ts';
 
@@ -20,15 +20,16 @@ test('unknown addresses are ignored', () => {
 
 test('leaving the tour shows the building, without 3D it shows the page', () => {
   const s = () => useApp.getState();
-  s().enterTour('bath');
-  assert.deepEqual([s().view, s().unit, s().startRoom], ['tour', 'A-301', 'bath']);
+  const room = tour.rooms[0].id;
+  s().enterTour(room);
+  assert.deepEqual([s().view, s().unit, s().startRoom], ['tour', tour.unit, room]);
   s().leaveTour();
   assert.deepEqual([s().view, s().level, s().unit], ['explore', null, null]);
   s().set({ webgl: false });
   s().explore();
   assert.equal(s().view, 'home');
   s().enterTour();
-  assert.deepEqual([s().view, s().unit], ['floor', 'A-301']);
+  assert.deepEqual([s().view, s().unit], ['floor', tour.unit]);
   s().closeFloor();
   assert.equal(s().view, 'home');
   s().set({ webgl: true });

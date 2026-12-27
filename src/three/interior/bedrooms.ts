@@ -1,4 +1,5 @@
 import { FACE, random, type V3 } from '../geometry/MeshBuilder.ts';
+import { book, bottle, drape, picture, rug, shade, vessel } from './decor.ts';
 import { F, mix, noise, smooth, type Finish, type Kit } from './kit.ts';
 import { mirrorWardrobe } from './kitchen.ts';
 import { CEILING } from './shell.ts';
@@ -17,7 +18,7 @@ const crease =
   };
 
 /** Bed with clean linen. Local origin on the wall behind the head, the foot points to +z. */
-function bed(k: Kit, w: number, length: number, base: Finish, cover: Finish): void {
+function bed(k: Kit, w: number, length: number, base: Finish, cover: Finish, accent: Finish): void {
   const start = 0.11;
   const middle = start + length / 2;
   k.use('fabric', base).roundedBox(0, 0.205, middle, 2 * w, 0.21, length, 0.03, { corner: 3 });
@@ -35,10 +36,10 @@ function bed(k: Kit, w: number, length: number, base: Finish, cover: Finish): vo
   // Two sleeping pillows, two leaning ones and a small cushion.
   const seat = 0.545;
   for (const s of [-1, 1]) {
-    k.at(s * w * 0.5, seat + 0.075, start + 0.29, s * 3, () => k.tilt(0, 0, 0, -72, () => k.pillow(k.use('fabric', F.bedding), w * 0.92, 0.48, 0.2, s)));
-    k.at(s * w * 0.48, seat + 0.265, start + 0.2, s * -4, () => k.tilt(0, 0, 0, -24, () => k.pillow(k.use('fabric', cover), 0.56, 0.46, 0.17, s * 3)));
+    k.at(s * w * 0.5, seat + 0.075, start + 0.29, s * 3, () => k.tilt(0, 0, 0, -72, () => k.pillow(k.use('fabric', F.bedding), w * 0.92, 0.48, 0.2, s, F.bedding)));
+    k.at(s * w * 0.48, seat + 0.265, start + 0.2, s * -4, () => k.tilt(0, 0, 0, -24, () => k.pillow(k.use('fabric', cover), 0.56, 0.46, 0.17, s * 3, F.cream)));
   }
-  k.at(0.03, seat + 0.25, start + 0.36, 5, () => k.tilt(0, 0, 0, -30, () => k.pillow(k.use('fabric', base), 0.44, 0.32, 0.13, 4)));
+  k.at(0.03, seat + 0.25, start + 0.36, 5, () => k.tilt(0, 0, 0, -30, () => k.pillow(k.use('fabric', accent), 0.5, 0.34, 0.14, 4, F.cream)));
 }
 
 /** Tufted headboard with an arched top. */
@@ -93,35 +94,17 @@ function nightstand(k: Kit, wood: boolean): void {
     body().box(-0.207, y0, 0.4, 0.207, y1, 0.415, { skip: FACE.nz });
     k.use('solid', F.black).box(-0.05, y1 - 0.02, 0.415, 0.05, y1 - 0.012, 0.428, { skip: FACE.nz });
   }
-  k.use('stoneWhite', { ...F.plain, rough: 0.16 }).box(-0.217, 0.485, 0.004, 0.217, 0.507, 0.425, { skip: FACE.nz, density: 0.8 });
+  k.slabTop(-0.217, 0.004, 0.217, 0.425, 0.485, 0.507);
   for (const x of [-0.17, 0.17]) for (const z of [0.05, 0.36]) k.leg(F.black, [x * 1.08, z], [x, 0.13, z], 0.009, 0.014, false);
 }
 
-/** Bedside lamp with a linen shade that glows at night. */
+/** Bedside lamp with a linen shade. */
 function tableLamp(k: Kit, y: number, z: number): void {
   k.frame.at(0, y, z, 0, () => {
     k.loft(k.use('solid', F.terracotta), [{ y: 0, rx: 0.045 }, { y: 0.02, rx: 0.07 }, { y: 0.09, rx: 0.085 }, { y: 0.16, rx: 0.05 }, { y: 0.19, rx: 0.018 }], { seg: 24, rows: 3 });
-    k.use('solid', F.bronze).cylinder(0, 0, 0.19, 0.24, 0.006, 0.006, 10, { top: false });
-    k.loft(k.use('glow', F.warm).set('aFinish', 0, 0.5), [{ y: 0.225, rx: 0.13 }, { y: 0.415, rx: 0.1 }], { seg: 32, rows: 3, bottom: false, top: false });
-    k.lamps.push({ kind: 'globe', at: k.place([0, 0.32, 0]), radius: 0.11, day: 0, color: F.warm.tint, power: 0.8 });
+    k.use('solid', F.brass).cylinder(0, 0, 0.19, 0.24, 0.006, 0.006, 10, { top: false });
+    shade(k, 0.225, 0.415, 0.13, 0.1, 0.8, 0.5);
   });
-}
-
-/** Curtain gathered to one side. Local x runs along the window, +z into the room. */
-function drape(k: Kit, x0: number, x1: number, height: number, seed: number): void {
-  const folds = Math.round((x1 - x0) / 0.075);
-  const sheet =
-    (side: number) =>
-    (u: number, v: number): V3 => {
-      const swing = Math.sin(u * folds * Math.PI * 2 + Math.sin(u * 7 + seed) * 0.8);
-      const depth = mix(0.028, 0.042, v) * swing + 0.008 * noise(u * 6, v * 2, seed);
-      const drift = 0.02 * (1 - v) * noise(u * 3, 1, seed);
-      return [mix(x0, x1, u) + drift, 0.015 + (height - 0.015) * v, 0.07 + depth + side * 0.002];
-    };
-  const b = k.use('fabric', { ...F.bedding, rough: 0.9 });
-  const uv = [(x1 - x0) * 3, height * 1.8] as const;
-  b.surface(folds * 8, 10, sheet(1), { uv });
-  b.surface(folds * 8, 10, sheet(-1), { uv, flip: true });
 }
 
 function curtains(k: Kit, width: number, height: number): void {
@@ -129,6 +112,17 @@ function curtains(k: Kit, width: number, height: number): void {
   k.use('solid', F.black).box(-w - 0.22, height, 0.045, w + 0.22, height + 0.022, 0.09);
   drape(k, -w - 0.2, -w + 0.22, height, 1);
   drape(k, w - 0.22, w + 0.2, height, 4);
+}
+
+/** Painted wall behind a bed with slim upright battens. Local x runs along the wall. */
+function panelled(k: Kit, x0: number, x1: number, look: Finish, count: number): void {
+  const [t, h] = [0.012, CEILING.bed];
+  k.use('plaster', look).rect([x0, 0, t], [x1 - x0, 0, 0], [0, h, 0]);
+  const b = k.use('solid', look);
+  for (let i = 0; i <= count; i++) {
+    const x = Math.min(x1 - 0.022, x0 + ((x1 - x0) * i) / count);
+    b.box(x, 0, t, x + 0.022, h, t + 0.014, { skip: FACE.nz | FACE.ny | FACE.py });
+  }
 }
 
 function dresser(k: Kit): void {
@@ -141,7 +135,7 @@ function dresser(k: Kit): void {
       k.use('solid', F.black).box((a + c) / 2 - 0.07, y0 + 0.17, 0.436, (a + c) / 2 + 0.07, y0 + 0.178, 0.45, { skip: FACE.nz });
     }
   }
-  k.use('stoneWhite', { ...F.plain, rough: 0.16 }).box(-w - 0.01, 0.78, 0.004, w + 0.01, 0.804, 0.445, { skip: FACE.nz, density: 0.8 });
+  k.slabTop(-w - 0.01, 0.004, w + 0.01, 0.445, 0.78, 0.804);
   for (const s of [-1, 1]) {
     k.leg(F.black, [s * (w - 0.02), 0.4], [s * (w - 0.16), 0.17, 0.36], 0.01, 0.018, false);
     k.leg(F.black, [s * (w - 0.02), 0.05], [s * (w - 0.16), 0.17, 0.08], 0.01, 0.018, false);
@@ -160,38 +154,53 @@ function dresser(k: Kit): void {
       k.loft(k.use('solid', F.cream), ear, { seg: 8, rows: 2 });
     }
   });
-  k.loft(k.use('solid', F.terracotta), [[0.805, 0.04], [0.82, 0.08], [0.85, 0.11]].map(([y, rx]) => ({ y, rx, x: 0.42, z: 0.24 })), { seg: 26, rows: 2 });
+  k.frame.at(0.36, 0.804, 0.22, 0, () => vessel(k, F.terracotta, 0.105, 0.055, 0.4));
+  for (const [x, z, r, h, look] of [[0.55, 0.16, 0.026, 0.12, F.brass], [0.6, 0.25, 0.021, 0.085, F.glassDark]] as const) k.frame.at(x, 0.804, z, 0, () => bottle(k, look, r, h, F.brass));
 }
 
 export function bedrooms(k: Kit): void {
   // Main bedroom, head against the kitchen wall.
   k.at(4.125, 0, -6.12, 180, () => {
-    archedHeadboard(k, 0.9);
-    bed(k, 0.81, 1.98, F.headGrey, F.throwTaupe);
+    // The wardrobe covers the far end of the wall.
+    panelled(k, -1.475, 1.31, F.greige, 7);
+    k.frame.at(0, 0, 0.012, 0, () => archedHeadboard(k, 0.9));
+    bed(k, 0.81, 1.98, F.headGrey, F.throwTaupe, F.ochre);
   });
+  rug(k, 'rug', 2.98, -8.92, 5.3, -6.95);
   k.at(3.06, 0, -6.12, 180, () => {
     nightstand(k, false);
     tableLamp(k, 0.507, 0.2);
   });
   k.at(5.195, 0, -6.12, 180, () => {
     nightstand(k, false);
-    k.at(0, 0.507, 0.2, 14, () => {
-      k.use('solid', F.trim).box(-0.09, 0, -0.065, 0.09, 0.02, 0.065);
-      k.at(0.004, 0.02, 0, -10, () => k.use('solid', F.charcoal).box(-0.085, 0, -0.06, 0.085, 0.016, 0.06));
+    tableLamp(k, 0.507, 0.16);
+    k.at(0.06, 0.507, 0.335, 14, () => {
+      book(k, 0.19, 0.13, 0.024, F.sage);
+      k.at(0.004, 0.024, 0, -10, () => book(k, 0.175, 0.12, 0.018, F.clay));
     });
   });
   k.at(2.2, 0, -7.335, 90, () => mirrorWardrobe(k, 2, 2.43, 0.6, CEILING.bed - 0.01, 3));
   k.at(4.6, 0, -9.72, 0, () => dresser(k));
+  // Round mirror in a slim brass ring over the dresser.
+  k.at(4.6, 1.5, -9.716, 0, () => {
+    const ring = Array.from({ length: 65 }, (_, i): V3 => [Math.cos((i / 64) * Math.PI * 2) * 0.378, Math.sin((i / 64) * Math.PI * 2) * 0.378, 0.016]);
+    k.use('solid', F.brass).tube(ring, 0.0105, 8, false);
+    k.frame.at(0, 0, 0.018, 0, () => k.roundMirror(5, F.mirrorClear, 0.374));
+  });
   k.at(5.594, 0, -7.95, -90, () => curtains(k, 2.4, 2.42));
 
   // Second bedroom, head against the hall wall.
   k.at(2.2, 0, -12.335, 90, () => {
-    channelHeadboard(k, 0.82);
-    bed(k, 0.76, 1.94, F.charcoal, F.sofa);
+    k.use('plaster', F.sageWall).rect([-1.258, 0, 0.006], [2.4, 0, 0], [0, CEILING.bed, 0]);
+    k.frame.at(0, 0, 0.006, 0, () => channelHeadboard(k, 0.82));
+    bed(k, 0.76, 1.94, F.charcoal, F.sofa, F.clay);
+    k.frame.at(0, 1.74, 0.006, 0, () => picture(k, 'coast', 0.54, F.walnutFrame, 0.05));
   });
+  rug(k, 'net', 2.75, -13.3, 4.85, -11.2);
   k.at(2.2, 0, -11.27, 90, () => {
     nightstand(k, true);
-    tableLamp(k, 0.507, 0.2);
+    tableLamp(k, 0.507, 0.16);
+    k.at(-0.05, 0.507, 0.33, -12, () => book(k, 0.19, 0.13, 0.024, F.clay));
   });
   k.at(5.6, 0, -11.4, -90, () => mirrorWardrobe(k, 3, 2.4, 0.6, CEILING.bed - 0.01, 3));
   k.at(3.7, 0, -13.594, 0, () => curtains(k, 2.4, 2.42));

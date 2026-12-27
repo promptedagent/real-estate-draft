@@ -25,6 +25,12 @@ export function ViewingForm() {
     if (outcome === 'demo' || outcome === 'sent') result.current?.focus();
   }, [outcome]);
 
+  // Whoever comes back from the model finds the form again, not the answer to the last request.
+  const home = useApp((s) => s.view === 'home');
+  useEffect(() => {
+    if (!home) setOutcome((now) => (now === 'sending' ? now : 'writing'));
+  }, [home]);
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;

@@ -40,7 +40,7 @@ function Scene() {
   const view = useApp((s) => s.view);
   const ready = useApp((s) => s.ready);
   const element = useRef<HTMLDivElement>(null);
-  const model = view !== 'home';
+  const model = webgl && view !== 'home';
   useEffect(() => {
     if (view === 'explore' || view === 'tour') element.current?.focus({ preventScroll: true });
   }, [view]);
@@ -124,6 +124,8 @@ export function App() {
   useEffect(attachRoute, []);
   return (
     <>
+      <Intro />
+      <SkipFlight />
       <a className="skip-link" href="#content">
         {t.nav.skipToContent}
       </a>
@@ -138,8 +140,6 @@ export function App() {
           </Suspense>
         </Guard>
       )}
-      <Intro />
-      <SkipFlight />
       <Lost />
     </>
   );

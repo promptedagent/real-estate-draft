@@ -1,4 +1,5 @@
 import { FACE, type V2, type V3 } from '../geometry/MeshBuilder.ts';
+import { bottle, vessel } from './decor.ts';
 import { F, type Kit } from './kit.ts';
 import { CEILING } from './shell.ts';
 
@@ -62,6 +63,11 @@ function shower(k: Kit): void {
   k.use('solid', F.chrome);
   k.tilt(0.1, 1.45, -12.97, 25, () => c.roundedBox(0, 0.08, 0.012, 0.075, 0.17, 0.024, 0.012, { corner: 3 }));
   c.box(0.012, 1.44, -12.985, 0.09, 1.47, -12.955);
+  // Shelf in the corner.
+  k.use('solid', F.black).box(0.012, 1.16, Z0 + 0.012, 0.3, 1.172, Z0 + 0.13);
+  for (const [x, r, h, look] of [[0.07, 0.03, 0.2, F.amber], [0.145, 0.028, 0.18, F.ceramic], [0.225, 0.033, 0.13, F.charcoal]] as const) {
+    k.frame.at(x, 1.172, Z0 + 0.07, 0, () => bottle(k, look, r, h));
+  }
 }
 
 function toilet(k: Kit): void {
@@ -139,6 +145,12 @@ function vanity(k: Kit): void {
   tap.tube([[mid - 0.29, 1.075, back + 0.12], [mid - 0.17, 1.085, back + 0.18], [mid - 0.13, 1.06, back + 0.2]], 0.0105, 10);
   tap.tube([[mid - 0.29, 1.09, back + 0.12], [mid - 0.29, 1.115, back + 0.12], [mid - 0.33, 1.13, back + 0.1]], 0.007, 8);
 
+  k.frame.at(x0 + 0.085, 0.845, back + 0.33, 0, () => bottle(k, F.amber, 0.031, 0.17));
+  k.frame.at(x0 + 0.085, 0.845, back + 0.2, 0, () => {
+    vessel(k, F.ceramic, 0.034, 0.095, 0.9);
+    for (const [x, z, look] of [[0.018, 0.006, F.sage], [-0.016, -0.01, F.trim]] as const) k.use('solid', look).tube([[x * 0.4, 0.012, z * 0.4], [x, 0.18, z]], 0.0035, 6);
+  });
+
   // Folded towels.
   k.at(x1 - 0.14, 0.845, back + 0.2, -8, () => {
     for (let i = 0; i < 2; i++) k.use('fabric', F.cushionGrey).roundedBox(0, 0.026 + i * 0.05, 0, 0.17, 0.048, 0.26, 0.02, { corner: 2, puff: [0, 0.004, 0] });
@@ -177,4 +189,5 @@ export function bath(k: Kit): void {
   toilet(k);
   vanity(k);
   towelRail(k);
+  k.use('fabric', F.cream).roundedBox(0.62, 0.012, -12.3, 0.72, 0.022, 0.46, 0.01, { corner: 2, mid: 6, puff: [0, 0.003, 0], skip: FACE.ny });
 }
