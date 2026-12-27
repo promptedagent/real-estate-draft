@@ -48,7 +48,7 @@ export function packAtlas(k: Kit, size = ATLAS_SIZE): Chart[] {
 }
 
 /** Atlas coordinates for the vertices of one part. Chart edges land on texel centres. */
-export function atlasCoordinates(b: MeshBuilder, size = ATLAS_SIZE): Float32Array {
+export function atlasCoordinates(b: MeshBuilder, size = ATLAS_SIZE): Float32Array<ArrayBuffer> {
   const out = new Float32Array(b.vertexCount * 2);
   for (const c of b.charts ?? []) {
     const uu = c.w * c.w;

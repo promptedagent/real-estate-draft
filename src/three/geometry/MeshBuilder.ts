@@ -574,17 +574,35 @@ export class MeshBuilder {
     });
   }
 
-  toGeometry(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.position), 3));
-    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normal), 3));
-    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
-    for (const [name, extra] of this.extras) {
-      geometry.setAttribute(name, new BufferAttribute(new Float32Array(extra.data), extra.size));
-    }
-    geometry.setIndex(new BufferAttribute(new Uint32Array(this.index), 1));
-    return geometry;
+  toArrays(): MeshArrays {
+    const attribute = (name: string, size: number, data: readonly number[]) => ({ name, size, data: new Float32Array(data) });
+    return {
+      attributes: [
+        attribute('position', 3, this.position),
+        attribute('normal', 3, this.normal),
+        attribute('uv', 2, this.uv),
+        ...[...this.extras].map(([name, extra]) => attribute(name, extra.size, extra.data)),
+      ],
+      index: new Uint32Array(this.index),
+    };
   }
+
+  toGeometry(): BufferGeometry {
+    return geometryFrom(this.toArrays());
+  }
+}
+
+/** Finished vertices in a form that can be handed from one thread to another. */
+export interface MeshArrays {
+  attributes: { name: string; size: number; data: Float32Array<ArrayBuffer> }[];
+  index: Uint32Array<ArrayBuffer>;
+}
+
+export function geometryFrom({ attributes, index }: MeshArrays): BufferGeometry {
+  const geometry = new BufferGeometry();
+  for (const { name, size, data } of attributes) geometry.setAttribute(name, new BufferAttribute(data, size));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  return geometry;
 }
 
 /** Small deterministic random generator, so every build of the scene is identical. */

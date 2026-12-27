@@ -1,17 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { use, useEffect, useMemo, useRef } from 'react';
-import { BufferAttribute, Group, Mesh, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { BufferAttribute, Group, Mesh, Texture, Vector3, type BufferGeometry, type Scene, type ShaderMaterial, type Camera, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { tour } from '../../config/index.ts';
 import { useApp } from '../../state/store.ts';
 import { interiorAssets, type InteriorAssets } from '../assets.ts';
 import { rig } from '../camera/rig.ts';
+import { geometryFrom } from '../geometry/MeshBuilder.ts';
 import { blank, blankCube, createInteriorMaterials, interiorUniforms as shared, type InteriorTextures } from '../materials/interior.ts';
 import { ORDER } from '../order.ts';
 import { apartment } from '../reveal.ts';
 import { stage } from '../stage.ts';
-import { buildApartment } from './apartment.ts';
 import { INTERIOR_PARTS, type MirrorPlane } from './kit.ts';
-import { ATLAS_SIZE, atlasCoordinates, atlasParts, packAtlas, vertexLayout, vertexParts } from './lightmap.ts';
+import { atlasParts, vertexParts } from './lightmap.ts';
 import { APARTMENT } from './place.ts';
 import { roomAt, ROOMS, type Rect } from './plan.ts';
 import { LAYER, MirrorView, renderSunMap, RoomView } from './reflections.ts';
@@ -26,9 +26,7 @@ interface Model {
 }
 
 function createModel(assets: InteriorAssets): Model {
-  const kit = buildApartment();
-  packAtlas(kit);
-  const { total, offsets } = vertexLayout(kit);
+  const { parts, mirrors, total, offsets } = assets.rooms;
   const baked = assets.vertices?.length === total * 6 ? assets.vertices : null;
   const textures: InteriorTextures = {
     marble: assets.marble,
@@ -54,15 +52,13 @@ function createModel(assets: InteriorAssets): Model {
   group.position.copy(PLACE);
   const shade: BufferGeometry[] = [];
   for (const part of INTERIOR_PARTS) {
-    const builder = kit.parts[part];
-    const geometry = builder.toGeometry();
+    const geometry = geometryFrom(parts[part]);
     if (part === 'shade') {
       shade.push(geometry);
       continue;
     }
-    if (atlasParts.includes(part)) geometry.setAttribute('aLight', new BufferAttribute(atlasCoordinates(builder, ATLAS_SIZE), 2));
     if (vertexParts.includes(part)) {
-      const count = builder.vertexCount;
+      const { count } = geometry.attributes.position;
       const start = offsets[part]! * 3;
       const read = (offset: number) => (baked ? baked.slice(offset + start, offset + start + count * 3) : new Uint8Array(count * 3).fill(128));
       geometry.setAttribute('aDay', new BufferAttribute(read(0), 3, true));
@@ -79,7 +75,7 @@ function createModel(assets: InteriorAssets): Model {
     if (part !== 'glass' && part !== 'glow' && part !== 'mirror') shade.push(geometry);
     group.add(mesh);
   }
-  return { group, shade, mirrors: kit.mirrors };
+  return { group, shade, mirrors };
 }
 
 /** Bounds and capture point of a room; living room and kitchen share one space. */
@@ -95,6 +91,29 @@ const roomOf = (x: number, z: number): string => {
   const id = roomAt(x - PLACE.x, z - PLACE.z);
   return id === null ? 'loggia' : id === 'kitchen' ? 'living' : id;
 };
+
+const nextFrame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/**
+ * Prepares everything the rooms need while they are still hidden, so that nothing stops when
+ * they appear. Pictures drawn into textures use shaders of their own.
+ */
+async function prepare(gl: WebGLRenderer, scene: Scene, camera: Camera, group: Group, into: WebGLRenderTarget, textures: readonly Texture[], alive: () => boolean): Promise<void> {
+  gl.compile(group, camera, scene);
+  const reflected: Mesh[] = [];
+  scene.traverse((object) => {
+    if (object instanceof Mesh && object.layers.isEnabled(LAYER.roomView)) reflected.push(object);
+  });
+  gl.setRenderTarget(into);
+  for (const mesh of reflected) gl.compile(mesh, camera, scene);
+  gl.setRenderTarget(null);
+  while (alive() && gl.info.programs?.some((program) => !(program as unknown as { isReady: () => boolean }).isReady())) await nextFrame();
+  for (const map of textures) {
+    if (!alive()) return;
+    gl.initTexture(map);
+    await nextFrame();
+  }
+}
 
 export default function Interior() {
   const { gl, scene, camera } = useThree();
@@ -120,7 +139,8 @@ export default function Interior() {
       useApp.getState().set({ apartmentReady: true });
       stage.invalidate();
     };
-    gl.compileAsync(group, camera, scene).then(ready, ready);
+    const textures = Object.values(assets).filter((value): value is Texture => value instanceof Texture);
+    prepare(gl, scene, camera, group, views.rooms[0].target, textures, () => alive).then(ready, ready);
     return () => {
       alive = false;
       apartment.ready = false;
@@ -136,7 +156,7 @@ export default function Interior() {
     };
     // Changing the quality later keeps the existing sun map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, scene, camera, model]);
+  }, [gl, scene, camera, model, assets, views]);
 
   useEffect(
     () => () => {

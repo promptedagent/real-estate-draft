@@ -1,9 +1,10 @@
 import { Canvas, useThree } from '@react-three/fiber';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { CustomToneMapping, PCFShadowMap } from 'three';
 import { useApp } from '../state/store.ts';
 import './materials/tone.ts';
 import { presetOrbit, insetsFor } from './camera/framing.ts';
+import { interiorAssets } from './assets.ts';
 import { rig } from './camera/rig.ts';
 import { Director } from './Director.tsx';
 import { Atmosphere } from './exterior/Atmosphere.tsx';
@@ -15,19 +16,19 @@ import { density, Pace } from './Pace.tsx';
 import { attachPointer } from './pointer.ts';
 import { stage } from './stage.ts';
 
-const Interior = lazy(() => import('./interior/Interior.tsx'));
+const loadInterior = () => import('./interior/Interior.tsx');
+const Interior = lazy(loadInterior);
 
-/** Loads the furnished apartment once the building is on screen and the browser is idle. */
+/** Fetches the furnished apartment during the opening flight and sets it up once that is over. */
 function LateInterior() {
   const ready = useApp((s) => s.ready);
-  const wanted = useApp((s) => s.view === 'tour' || s.view === 'floor');
-  const [due, setDue] = useState(false);
+  const due = useApp((s) => s.introDone || s.view === 'tour' || s.view === 'floor');
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setTimeout(() => setDue(true), 1800);
-    return () => window.clearTimeout(timer);
+    void loadInterior();
+    void interiorAssets();
   }, [ready]);
-  if (!ready || !(due || wanted)) return null;
+  if (!ready || !due) return null;
   return (
     <Suspense fallback={null}>
       <Interior />

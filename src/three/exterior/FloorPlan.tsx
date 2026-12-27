@@ -56,14 +56,14 @@ export function FloorPlan() {
   const level = useApp((s) => s.level);
   const apartmentReady = useApp((s) => s.apartmentReady);
   const materials = useMemo(createMaterials, []);
-  // The last opened storey stays until its replacement is on screen.
-  const shown = useRef<number | null>(null);
+  // The last opened storey stays until its replacement is on screen. The one with the tour is
+  // built in advance, together with its shaders.
+  const shown = useRef(tour.level);
   if (level !== null) shown.current = level;
   const current = shown.current;
 
   const group = useMemo(() => {
     const root = new Group();
-    if (current === null) return root;
     const detailed = current === tour.level && apartmentReady && apartment.ready ? tour.unit : null;
     const plan = buildFloorPlan(mainBuilding, massing, levelOf(current), detailed);
     planState.level = current;
@@ -93,7 +93,7 @@ export function FloorPlan() {
 
   useFrame((_, dt) => {
     const { unit, hoverUnit, view } = useApp.getState();
-    group.visible = view === 'floor' || stage.floors.cut.value[current ?? 0] < 1e3;
+    group.visible = view === 'floor' || stage.floors.cut.value[current] < 1e3;
     if (!planState.plan || !group.visible) return;
     const focus = hoverUnit ?? unit;
     let busy = false;

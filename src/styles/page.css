@@ -14,9 +14,16 @@
   outline-offset: -3px;
 }
 
+/* Without 3D: a photograph of the model with a veil under the words */
 [data-flat] .scene {
   opacity: 1;
-  background: url('/poster.webp') 30% 50% / cover;
+  background:
+    linear-gradient(90deg, var(--color-paper) 12%, transparent 50%),
+    url('/poster.webp') 50% 50% / cover;
+}
+
+[data-flat][data-time='night'] .scene {
+  filter: brightness(0.42) saturate(0.7);
 }
 
 .scene[data-stage],
@@ -557,6 +564,10 @@ span.planner__room {
 }
 
 @media (max-width: 859px) {
+  [data-flat] .scene {
+    background: url('/poster-narrow.webp') 50% 0 / max(100%, 47svh) auto no-repeat;
+  }
+
   .hero {
     align-content: end;
     padding: 0;
