@@ -86,7 +86,7 @@ Everything a client changes lives in one folder. Copy `src/config/akacan`, edit 
 | Floors, facade bays, openings, terraces, heights | `building.ts` | Config, up to 13 floors and 15 homes a floor |
 | Number of buildings | `buildings`, `mainBuilding` in `index.ts` | Config: one to explore, a second one stands beside it as scenery. Exploring several needs a switch in the interface. |
 | Camera views and the ones behind the page | `cameras`, `scenes` in `index.ts` | Config |
-| Price card, rooms, starting point, eye height | `tour.ts` | Config |
+| Price card, rooms, room pictures, starting point, eye height | `tour.ts` | Config. After changing `pictures`: `npm run poster`. |
 | Sentences of the interface | `src/i18n/copy.ts` | Text. Check `title`, `description`, `hero`, `floors`, `features`, `apartment`, `grounds`, `viewing` and `footer`, they describe this project. |
 | Title and description before the page starts | `index.html` | Text |
 | Mark (diamond), favicon | `MARK` in `src/brand/lettering.ts`, `public/favicon.svg` | Small drawing |
@@ -122,7 +122,7 @@ A floor lists its facade openings and its homes. A home occupies a range of faca
 | `npm run bake` | `public/baked/`, light and shade computed in advance, a few minutes with all processor cores | rooms, furniture, building or site changed. `npm test` fails until it is done. |
 | `npm run bake -- interior` or `exterior` | only that part | |
 | `npm run textures` | `public/textures/` | recipes in `scripts/textures.ts` changed |
-| `npm run build`, `npm run poster`, `npm run build`, one after the other | pictures for devices without 3D and for link previews | the building looks different |
+| `npm run build`, `npm run poster`, `npm run build`, one after the other | pictures for devices without 3D and for link previews, room pictures on the page | building or rooms look different |
 | `python scripts/font.py` | `src/fonts/residence-display.woff2` | only when the display face changes, needs `fonttools` and `brotli` |
 
 The display face is Tenor Sans with its Turkish letters corrected (the original draws `ı` with a dot). Its licence, the SIL Open Font License, is in `src/fonts/OFL.txt` and asks for a different name, hence "Residence Display". When you choose another display face, check `ı`, `ş`, `ğ` and `İ` first; `npm run e2e` tests the dotless i.
@@ -144,7 +144,7 @@ The apartment stands inside floor 3 of the building, so the flight in is one con
 
 - Sides that no photograph shows are assumptions, see the table above.
 - One apartment can be walked through. Doors stand open and furniture does not move.
-- Speed was measured on one laptop (Ryzen 5 5600H, integrated Radeon, Edge window of 1275x679 at 150 % scaling): 50 to 60 frames a second in every scene. Single frames take longer: up to 0.4 s once at the first click on "Explore" in a browser that has never opened the site, about 0.1 s when a floor opens for the first time. Real phones were not measured.
+- Speed was measured on one laptop (Ryzen 5 5600H, integrated Radeon, Edge window of 1275x679 at 150 % scaling): 46 to 57 frames a second in every scene. Single frames take longer: up to 0.4 s once at the first click on "Explore" in a browser that has never opened the site, up to 0.35 s once during the first walk through the rooms, about 0.1 s when a floor opens for the first time. Real phones were not measured.
 - Detail drops by itself when frames take too long: fewer pixels, then no mirror reflections.
 - Checked in Edge only. Firefox, Safari and Chrome on phones still need a look.
 - The fullscreen button is hidden where a browser offers no fullscreen for pages, as on iPhones.
