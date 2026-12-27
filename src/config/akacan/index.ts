@@ -26,7 +26,7 @@ export const akacan: ProjectConfig = {
     { id: 'street', label: { en: 'Street', tr: 'Sokak' }, azimuth: -13, elevation: -13.5, distance: 50, target: [4, 14.5, 0], fov: 46, moon: [0.87, 0.2] },
     { id: 'front', label: { en: 'Front', tr: 'Ön cephe' }, azimuth: 0, elevation: 9, distance: 96, target: [0, 17, 0], moon: [0.8, 0.15] },
     { id: 'courtyard', label: { en: 'Pool side', tr: 'Havuz tarafı' }, azimuth: 78, elevation: 12, distance: 92, target: [8, 12, -9] },
-    { id: 'gym', label: { en: 'Gym', tr: 'Spor salonu' }, azimuth: 24, elevation: 5, distance: 13, target: [16, 1.9, -1], fov: 50 },
+    { id: 'gym', label: { en: 'Gym', tr: 'Spor salonu' }, azimuth: 27, elevation: 5, distance: 13, target: [16, 1.9, -1], fov: 50 },
     { id: 'above', label: { en: 'From above', tr: 'Yukarıdan' }, azimuth: 42, elevation: 38, distance: 104, target: [0, 13, -6] },
     { id: 'arrival', label: { en: 'Arrival', tr: 'Varış' }, azimuth: 21, elevation: -6.4, distance: 104, target: [2, 17.5, -6], moon: [0.875, 0.19], hidden: true },
     { id: 'pool', label: { en: 'Pool', tr: 'Havuz' }, azimuth: 38, elevation: 19, distance: 38, target: [43, 1.5, -18], fov: 40, hidden: true, textRight: true },
