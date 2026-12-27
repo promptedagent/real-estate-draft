@@ -1,5 +1,3 @@
-import '@fontsource/tenor-sans/latin-400.css';
-import '@fontsource/tenor-sans/latin-ext-400.css';
 import '@fontsource-variable/hanken-grotesk/wght.css';
 import './styles/index.css';
 import { createRoot } from 'react-dom/client';

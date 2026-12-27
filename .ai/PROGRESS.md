@@ -1,42 +1,40 @@
 # AKACAN interactive residence: progress
 
-Speculative commercial demo by Prompted Agency. Not an official Akacan website.
+Speculative commercial demo by Prompted Agency. Not an official Akacan website. How to run, deploy and adapt it: `README.md`.
 
-## Reference plan (from the 11 supplied images, read locally only, never copied into the repo)
+## State on 2026-12-27
+The journey is complete and works in the production build: page, opening flight, turning the building, opening any of the 10 floors, choosing a home, flight into apartment A-301, walking with collisions, return to the building and to the page. Day and night, English and Turkish, form and WhatsApp in demo mode, version without WebGL.
 
-Exterior photo (block A, seen from the street):
-- Ground floor + 10 residential floors + roof terrace. Floor 9 is taller, with a blank white wall above its windows.
-- 12 bays visible; the left end is cropped, so one extra bay is assumed there.
-- White render walls, continuous charcoal slab bands, frameless glass balustrades on paired black clamps, black-framed sliders with sheer curtains.
-- Bay 4 is a stack of recessed loggias on floors 3 to 6. The right end is an open corner loggia with white columns on floors 3 to 5.
-- Steps: terraces on the right at floors 6, 7 and 8, on the left at floor 8. Penthouse is narrower, with a dark louvred pergola on its right.
-- Street side: charcoal gate beam with silver lettering, white portal leg with a slot, white guard house with a checkerboard counter, slatted gate, black and white kerbs, grey pavers with white dots, elephant-ear planting.
-
-Apartment photos (2+1):
-- Living room with grey L sofa, floral cushions, black round table, distressed rug, black TV console, aubergine tub chair, large black-framed sliders to a loggia with cream outdoor sofa and slatted table, zebra blind on the side window.
-- Tray ceiling with warm LED cove. L kitchen: sage uppers, black base units, black stone, steel hood, black fridge.
-- Hall with tinted mirror wardrobes and washing machine; bathroom at its end: brown-grey stone, black-framed shower, white veined marble, backlit mirror.
-- Bedroom 1: grey tufted headboard, mountain view. Bedroom 2: charcoal channelled headboard, sea view. White marble-look floor throughout.
-
-Assumed, not documented: building sides, rear, courtyard, pool, floor plates, unit mix, exact room sizes.
-
-## Architecture decisions
-- One continuous world. The demo apartment is built inside floor 4 of the building, so the tour looks out at the real courtyard and nothing is swapped mid-flight.
-- Building geometry is merged per material with a floor index per vertex. Lift, dissolve, section cut and highlight run in shaders from small uniform arrays.
-- Interior light is baked offline by our own small path tracer (scripts/bake.ts) for day and night, then crossfaded.
-- No drei: camera rig, picking and materials are custom. No backend, no external requests, self-hosted fonts.
-
-## Demo apartment data (second set of references, received during the build)
-- A published advertisement: Block B, floor 3, 2+1, 1 bath, 100 m2, furnished, Yukari Girne (Kyrenia), GBP 220,000 (about TRY 14,553,000), let at GBP 1,300 a month.
-- The photographed and modelled building is Block A ("A BLOK" sign). The tour apartment therefore sits on floor 3 of the model (A-301) and the card says that the listing figures belong to Block B.
-- The advertiser's phone number is not stored anywhere in the project. WhatsApp and the form stay in demo mode until configured.
-
-## Milestones
-- [x] Preflight: write access, npm install (195 MB), WebGL on the real GPU in headless Edge
-- [x] Procedural textures (`npm run textures`, about 0.7 MB)
 - [x] Exterior: block A and B, gate, guard house, planting, pool, parking, town, sea, mountains, day and night
 - [x] Camera rig, presets, floor picking and highlight, floor opening with generated 3D plans
-- [ ] Interior of A-301, tour controls, entry and exit flights
-- [ ] Interface, page, EN/TR copy, intro
-- [ ] Baked light, performance governor
-- [ ] Tests, QA at three viewports, production build, README
+- [x] Furnished apartment A-301, light computed in advance for day and night, mirrors and reflections
+- [x] Tour: WASD, arrows, mouse capture, dragging, touch stick, walks to a room, small map
+- [x] Page, explorer, floor panel, cards, texts in two languages, intro with real progress and skip
+- [x] Detail adapts to the speed of the device, rooms are built on a worker
+- [x] Unit tests, end-to-end checks at 1440x900, 1280x800 and 390x844, README
+- [ ] Not done here: other browsers than Edge, real phones, a native reader for the Turkish texts, deployment
+
+## What was checked and how
+- `npm test`: configuration, texts, routes, collisions, geometry, age of the stored light.
+- `npm run e2e`: the production build in headless Edge with real mouse, keyboard and touch input. Every floor, every room, form, fullscreen, lost graphics context, links, interrupted flights, resizing in flight, console errors, outside requests, overflow in both languages.
+- GPU time per frame at 1440x900 on the integrated Radeon of the build machine, high quality: 8 to 12 ms per view.
+- Frame rates of a visible browser window were not measured. Headless Edge caps its frame rate, so its frame intervals say nothing.
+
+## Architecture decisions
+- One continuous world. The apartment stands inside floor 3 of the building, so the flight in needs no cut and the windows show the real surroundings.
+- Building geometry is merged per material with a floor index per vertex. Lift, dissolve, section cut and highlight run in shaders from small uniform arrays.
+- Interior light and exterior shade are computed offline (`scripts/bake.ts`). Fingerprints of the geometry in `scripts/bake.json` make `npm test` fail when they are out of date.
+- Frames are drawn on demand. Whatever changes outside a frame calls `stage.invalidate()`.
+- Solids are drawn from near to far (`src/three/order.ts`), which halved the cost of the rooms.
+- No drei, no backend, no external requests, own fonts and textures.
+- The display face is a corrected copy of Tenor Sans, because the original breaks Turkish (`scripts/font.py`).
+
+## Sources of the content
+- Exterior: one street photograph of block A. Ground floor, 10 residential floors, roof terrace; the left end is cropped there, so one bay is assumed. Sides, rear, courtyard, pool, floor plates and the mix of homes are assumed.
+- Interior: photographs of a furnished 2+1 apartment. Room sizes are estimated.
+- Price, rent, size, services and distances: one published advertisement for a home in block B, floor 3. The page says that the model shows block A.
+- The photographs stay outside the repository. The advertiser's phone number is stored nowhere; WhatsApp and the form stay in demo mode until configured.
+
+## Good to know
+- Antivirus software on the build machine adds its own script to every http page. It is not part of the site.
+- Five design rules of the Hallmark check are waived on purpose, with reasons, at the top of `src/styles/index.css`.

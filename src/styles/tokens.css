@@ -1,3 +1,11 @@
+/* Tenor Sans with corrected Turkish letters, see scripts/font.py */
+@font-face {
+  font-family: 'Residence Display';
+  src: url('../fonts/residence-display.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --color-paper: oklch(0.968 0.008 85);
@@ -21,7 +29,7 @@
   --color-air: oklch(0.86 0.025 235);
   --color-shade: oklch(0.255 0.008 65 / 0.16);
 
-  --font-display: 'Tenor Sans', 'Gill Sans Nova', 'Gill Sans', Optima, sans-serif;
+  --font-display: 'Residence Display', 'Gill Sans Nova', 'Gill Sans', Optima, sans-serif;
   --font-body: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
 
   --text-sm: 0.875rem;

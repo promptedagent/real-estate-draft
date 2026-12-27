@@ -393,6 +393,20 @@ async function laptop(browser) {
   await fold(t, 'hero');
   await widths(t, 'page');
   await t.shot('laptop-hero');
+  // Many display faces draw the Turkish dotless i with a dot.
+  const dotless = await t.page.evaluate(async () => {
+    const font = `100px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display')}`;
+    await document.fonts.load(font, 'ı');
+    const pen = Object.assign(document.createElement('canvas'), { width: 100, height: 140 }).getContext('2d', { willReadFrequently: true });
+    pen.font = font;
+    const above = (letter) => {
+      pen.clearRect(0, 0, 100, 140);
+      pen.fillText(letter, 30, 130);
+      return pen.getImageData(0, 0, 100, 72).data.some((v) => v > 0);
+    };
+    return !above('ı') && above('i');
+  });
+  check('headings have a real dotless i for Turkish', dotless);
   await t.section('apartment');
   await t.shot('laptop-apartment');
   await t.page.waitForFunction('window.__app.getState().apartmentReady', { timeout: 60000 });

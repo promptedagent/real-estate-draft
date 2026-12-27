@@ -59,10 +59,13 @@ function UnitPin({ id, x, y, z }: { id: string; x: number; y: number; z: number 
   );
 }
 
-function UnitPins({ level }: { level: number }) {
+function UnitPins({ level, compact }: { level: number; compact: boolean }) {
+  const chosen = useApp((s) => s.unit);
   const floor = floorByLevel(level)!;
   const l = massing.levels.find((m) => m.level === level)!;
-  return unitAreas(mainBuilding, massing, floor).map(({ id, rects }) => {
+  // Above the card of a home a phone has no room for the labels of all the others.
+  const shown = unitAreas(mainBuilding, massing, floor).filter(({ id }) => !compact || !chosen || id === chosen);
+  return shown.map(({ id, rects }) => {
     const [x, z] = anchorOf(rects);
     return <UnitPin key={id} id={id} x={x} y={l.y + 1.3} z={z} />;
   });
@@ -308,7 +311,7 @@ export default function Hud() {
     <>
       <div className="pins">
         {view === 'explore' && !moving && <TourPin />}
-        {view === 'floor' && level !== null && !moving && <UnitPins key={level} level={level} />}
+        {view === 'floor' && level !== null && !moving && <UnitPins key={level} level={level} compact={compact} />}
       </div>
       {view !== 'tour' && view !== 'floor' && <FloorTip touch={touch} />}
       {view === 'explore' && <Explorer touch={touch} compact={compact} />}
