@@ -223,7 +223,13 @@ void finish(vec3 color, float alpha) {
 }
 
 void main() {
-  if (vWorldP.y > uCut[FLOOR_SLOT]) discard;
+  // Distance to the cut in pixels, so that its edge can be smoothed.
+  float below = (uCut[FLOOR_SLOT] - vWorldP.y) / max(fwidth(vWorldP.y), 1e-5);
+  #if defined(GLOW) || defined(GLASS) || defined(MIRROR)
+  if (below < 0.0) discard;
+  #else
+  if (below < -0.5) discard;
+  #endif
   vec3 eye = normalize(vWorldP - cameraPosition);
   vec3 n = normalize(vN);
 
@@ -255,6 +261,8 @@ void main() {
   vec4 at = uMirrorMatrix * vec4(vWorldP, 1.0);
   vec3 seen = textureLod(uMirrorView, at.xy / at.w, 0.0).rgb;
   if (abs(vFinish.y - uMirrorId) > 0.5) seen = roomView(reflect(eye, n), 0.0);
+  // Seen from above it can only show the floor in front of it.
+  if (uInside < 0.5) seen = mix(vec3(0.60, 0.55, 0.48), vec3(0.16, 0.12, 0.09), uNight);
   finish(seen * vTint, 1.0);
 
   #else
@@ -412,7 +420,8 @@ void main() {
   float open = clamp(dot(light, vec3(0.2126, 0.7152, 0.0722)) * 2.2, 0.0, 1.0);
   seen *= mix(1.0, open, smoothstep(0.05, 0.4, rough) * 0.8);
 
-  finish(albedo * (1.0 - metal) * light * (1.0 - share) + seen * share + uSunLight * glint * share, 1.0);
+  vec3 result = albedo * (1.0 - metal) * light * (1.0 - share) + seen * share + uSunLight * glint * share;
+  finish(mix(uPoche * mix(1.0, 0.35, uNight), result, clamp(below + 0.5, 0.0, 1.0)), 1.0);
   #endif
 }
 `;

@@ -12,6 +12,7 @@ Second round of the same day, after a look at the site:
 - [x] Rooms: finer materials with relief in the shader, battens, curtains, pictures, lamps, plants, small things, light baked again
 - [x] Outside: gardens, hedges, flower beds, lavender, street trees, paths, benches, lamps, balcony furniture and plants, instanced and with simple far versions
 - [x] Interface: one kind of plate for everything on the model, place label, list of floors with numbers, camera views with a sliding mark, floor plan in the apartment card, room pictures on the page, current part in the navigation
+- [x] Opened floor: walls are cut like in a drawing, with a solid dark top and smooth edges; windows at the ends of the block stay open and the rooms behind a loggia end at its glazing
 - [x] All 59 findings of the independent review are applied
 
 - [x] Exterior: block A and B, gate, guard house, planting, pool, parking, town, sea, mountains, day and night

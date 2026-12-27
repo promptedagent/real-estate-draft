@@ -1,4 +1,5 @@
 import type { BuildingConfig, Opening, OpeningSpec } from '../../config/types.ts';
+import { Vector3 } from 'three';
 import { FACE, Frame, MeshBuilder, random } from '../geometry/MeshBuilder.ts';
 import { furnishBalconies, type Pot } from './balconies.ts';
 import { computeMassing, SLAB_ABOVE, SLAB_BELOW, type Level, type Massing } from './massing.ts';
@@ -408,6 +409,23 @@ function storey(kit: Kit, building: BuildingConfig, m: Massing, l: Level, option
     kit.parts.screen.box(x - 0.012, y + 0.04, 0.02, x + 0.012, y + 1.95, m.balcony - 0.14);
     kit.parts.metal.box(x - 0.02, y + 1.95, 0.02, x + 0.02, y + 1.98, m.balcony - 0.14);
   }
+}
+
+/** Footprints [x0, z0, x1, z1] of the outer walls that run from floor to ceiling, for the section of an opened storey. */
+export function facadeWalls(building: BuildingConfig, m: Massing, l: Level): (readonly [number, number, number, number])[] {
+  const kit = new Kit(1);
+  const list: (readonly [number, number, number, number])[] = [];
+  const height = l.top - SLAB_BELOW - l.y - 0.01;
+  // The storey is built as usual, only its tall boxes are noted instead of drawn.
+  kit.parts.wall.box = (x0, y0, z0, x1, y1, z1) => {
+    if (y1 - y0 < height) return;
+    const a = new Vector3(x0, 0, z0);
+    const b = new Vector3(x1, 0, z1);
+    if (kit.frame.matrix) for (const p of [a, b]) p.applyMatrix4(kit.frame.matrix);
+    list.push([Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)]);
+  };
+  storey(kit, building, m, l, { simple: true });
+  return list;
 }
 
 export function buildBuilding(building: BuildingConfig, options: BuildingOptions = {}): BuildingGeometry {

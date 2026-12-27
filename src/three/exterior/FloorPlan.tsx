@@ -26,8 +26,12 @@ function createMaterials() {
   };
   return {
     walls: make(new MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.95, side: DoubleSide }), 'plan-wall', {
+      // The cut is real here: walls end at its height and carry it as their top, so its edges are smooth.
+      vertexHead: 'varying float vTop;\n',
+      vertexBody: 'transformed.y = min(transformed.y, vCut - 0.002);\nvTop = normal.y;\n',
+      fragmentHead: 'varying float vTop;\n',
       emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * uNight * 0.3;',
-      light: SECTION,
+      light: SECTION.replace('gl_FrontFacing', 'gl_FrontFacing && vTop < 0.5'),
     }),
     floors: make(new MeshStandardMaterial({ roughness: 0.9 }), 'plan-floor', {
       ...unit,

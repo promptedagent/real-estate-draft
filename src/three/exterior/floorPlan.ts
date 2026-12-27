@@ -1,6 +1,7 @@
 import type { BuildingConfig } from '../../config/types.ts';
 import { FACE, Frame, MeshBuilder } from '../geometry/MeshBuilder.ts';
-import { ORIGIN, solids, WALLS } from '../interior/plan.ts';
+import { ORIGIN, solids, WALLS, type Rect } from '../interior/plan.ts';
+import { facadeWalls } from './buildingGeometry.ts';
 import { anchorOf, unitAreas, type Level, type Massing } from './massing.ts';
 
 // Architectural model of one opened storey: walls, plain white furniture and one coloured
@@ -37,20 +38,37 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
   for (const b of [walls, floors, model]) b.set('aFloor', l.level).set('aUnit', 15);
   const y = l.y + 0.015;
 
-  const wall = (x0: number, z0: number, x1: number, z1: number) =>
-    walls.box(Math.min(x0, x1), y, Math.min(z0, z1), Math.max(x0, x1), l.y + WALL_HEIGHT, Math.max(z0, z1), { skip: FACE.ny });
+  const wall = (x0: number, z0: number, x1: number, z1: number, hidden = 0) =>
+    walls.box(Math.min(x0, x1), y, Math.min(z0, z1), Math.max(x0, x1), l.y + WALL_HEIGHT, Math.max(z0, z1), { skip: FACE.ny | hidden });
+  /** Fills a wall that others have drawn as thin faces, so that its section is solid. */
+  const core = ([x0, z0, x1, z1]: Rect, out = 0) => wall(x0 + 0.003 - out, z0 + 0.003, x1 - 0.003, z1 - 0.003);
+  for (const rect of facadeWalls(building, m, l)) core(rect);
   const block = (x0: number, z0: number, x1: number, z1: number, h: number, from = 0, r = 0.05) => {
     const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)];
     const [c, d] = [Math.min(z0, z1), Math.max(z0, z1)];
     model.roundedBox((a + b) / 2, y + from + (h - from) / 2, (c + d) / 2, b - a - 0.004, h - from, d - c - 0.004, r, { corner: 2, skip: FACE.ny });
   };
 
+  /** Loggia bays from left to right. */
+  const loggias = l.config.front.flatMap((spec, i) => {
+    const bay = l.config.bays[0] + i;
+    return (typeof spec === 'string' ? spec : spec.kind) === 'loggia' ? [[m.edges[bay], m.edges[bay + 1]] as const] : [];
+  });
+
   const units = unitAreas(building, m, l.config).map(({ id, rects }, slot): PlanUnit => {
     const unit = l.config.units.find((u) => u.id === id)!;
     for (const b of [walls, floors, model]) b.set('aUnit', slot);
     if (id !== detailed) for (const [x0, z0, x1, z1] of rects) floors.rect([x0 + 0.02, y + 0.004, z1], [x1 - x0 - 0.04, 0, 0], [0, 0, z0 - z1], { sx: 2, sy: 2 });
     const anchor = anchorOf(rects);
-    if (id === detailed) return { id, slot, rects, anchor };
+    if (id === detailed) {
+      const x = m.edges[ORIGIN.bay];
+      for (const item of WALLS) {
+        if (item.facade) continue;
+        // The wall to the neighbours covers what the apartment has drawn on their side.
+        for (const [a, b, c, d] of solids(item)) core([x + a, b + ORIGIN.z, x + c, d + ORIGIN.z], item.id === 'west' ? 0.008 : 0);
+      }
+      return { id, slot, rects, anchor };
+    }
 
     const isCorner = unit.side === 'through' && unit.bays[0] === ORIGIN.bay && unit.bays[1] === ORIGIN.bay;
     if (isCorner) cornerUnit(m.edges[ORIGIN.bay]);
@@ -73,21 +91,29 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
    * Bedrooms come first, the living room with its kitchen takes the rest.
    */
   function rooms(rect: readonly [number, number, number, number], side: Side, bedrooms: number, living: boolean): void {
-    const [x0, z0, x1, z1] = rect;
+    const [, z0, , z1] = rect;
+    // At the ends of the block the facade stands in for the party wall. It is 15 cm thicker than half of one.
+    const ends = [Math.abs(rect[0] - l.x0) < 0.01, Math.abs(rect[2] - l.x1) < 0.01];
+    const x0 = rect[0] + (ends[0] ? 0.15 : 0);
+    const x1 = rect[2] - (ends[1] ? 0.15 : 0);
     const width = x1 - x0;
     const depth = z1 - z0;
     const X = (u: number) => x0 + u;
     const Z = (v: number) => (side === 'front' ? z0 + v : z1 - v);
-    const w = (u0: number, v0: number, u1: number, v1: number) => wall(X(u0), Z(v0), X(u1), Z(v1));
+    const w = (u0: number, v0: number, u1: number, v1: number, hidden = 0) => wall(X(u0), Z(v0), X(u1), Z(v1), hidden);
     const b = (u0: number, v0: number, u1: number, v1: number, h: number, from = 0, r = 0.05) => block(X(u0), Z(v0), X(u1), Z(v1), h, from, r);
-    const bed = living ? Math.min(BED, (width - 3.4) / bedrooms) : width / bedrooms;
+    // A loggia takes its depth from the room behind it, and a bedroom there is as wide as the loggia bay.
+    const recess = side === 'front' ? loggias.find(([a, b]) => a > rect[0] - 0.01 && b < rect[2] + 0.01) : undefined;
+    const bed = recess && living && bedrooms === 1 && recess[0] - rect[0] < 0.01 ? recess[1] - x0 : living ? Math.min(BED, (width - 3.4) / bedrooms) : width / bedrooms;
+    const depthOf = (u0: number, u1: number) => (recess && X(u0) < recess[1] - 0.3 && X(u1) > recess[0] + 0.3 ? depth - building.loggiaDepth : depth);
     const nightEnd = bed * bedrooms;
     const t = 0.05;
 
-    // Party walls, each neighbour draws its half.
-    // Two millimetres apart, so that their faces never share one plane.
-    w(0.002, 0, 0.1, depth);
-    w(width - 0.1, 0, width - 0.002, depth);
+    // Party walls, each neighbour draws its half. Where the halves and the facade meet there is
+    // no face, otherwise light lines would show in the dark section.
+    const facade = side === 'front' ? FACE.pz : FACE.nz;
+    if (!ends[0]) w(0, 0, 0.1, depth, FACE.nx | facade);
+    if (!ends[1]) w(width - 0.1, 0, width, depth, FACE.px | facade);
     // Corridor wall with the entrance.
     const entry = Math.min(2.3, width - 1.3);
     w(0.1, 0, entry, 0.12);
@@ -104,16 +130,17 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
       // Front wall with a door at its far end.
       w(u + (i ? 0 : 0.1), STRIP - t, u + bed - 1.05, STRIP + t);
       w(u + bed - 0.2, STRIP - t, last && !living ? width - 0.1 : u + bed, STRIP + t);
-      if (!last || living) w(u + bed - t, last ? STRIP + t : STRIP + t, u + bed + t, depth);
-      const middle = STRIP + (depth - STRIP) * 0.54;
+      if (!last || living) w(u + bed - t, STRIP + t, u + bed + t, depth);
+      const end = depthOf(u, u + bed);
+      const middle = STRIP + (end - STRIP) * 0.54;
       const left = u + (i ? t : 0.1);
       b(left, middle - 0.82, left + 0.09, middle + 0.82, 1.05);
       b(left + 0.09, middle - 0.8, left + 2.08, middle + 0.8, 0.34, 0.06);
       b(left + 0.13, middle - 0.78, left + 2.05, middle + 0.78, 0.55, 0.34, 0.09);
       b(left + 0.2, middle - 0.68, left + 0.62, middle - 0.06, 0.68, 0.52, 0.07);
       b(left + 0.2, middle + 0.06, left + 0.62, middle + 0.68, 0.68, 0.52, 0.07);
-      b(left, middle + 0.92, left + 0.42, middle + 1.32, 0.45);
-      b(u + bed - 0.62, depth - 1.75, u + bed - t, depth - 0.35, 1.08, 0, 0.02);
+      if (middle + 1.32 < end) b(left, middle + 0.92, left + 0.42, middle + 1.32, 0.45);
+      b(u + bed - 0.62, end - 1.75, u + bed - t, end - 0.35, 1.08, 0, 0.02);
     }
     if (!living) return;
     // Kitchen along the corridor, table in the middle, sofa against the far wall.
@@ -126,7 +153,7 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
     b(mid - 0.72, 2.1, mid + 0.72, 2.92, 0.75, 0.68, 0.03);
     b(mid - 0.08, 2.4, mid + 0.08, 2.62, 0.68, 0, 0.02);
     for (const [cu, cv] of [[mid - 0.42, 1.86], [mid + 0.42, 1.86], [mid - 0.42, 3.16], [mid + 0.42, 3.16]]) b(cu - 0.2, cv - 0.2, cu + 0.2, cv + 0.2, 0.46);
-    const v0 = depth - 2.55;
+    const v0 = depthOf(nightEnd, width) - 2.55;
     b(width - 1.02, v0, width - 0.12, v0 + 2.2, 0.42, 0.05, 0.08);
     b(width - 0.34, v0, width - 0.12, v0 + 2.2, 0.82, 0.4, 0.08);
     b(width - 1.02, v0 - 0.02, width - 0.12, v0 + 0.2, 0.62, 0.05, 0.08);

@@ -57,7 +57,9 @@ float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.
 `;
 
 const FLOOR_DISCARD = /* glsl */ `
-if (vWorldP.y > vCut) discard;
+// Distance to the cut in pixels, so that its edge can be smoothed.
+float below = (vCut - vWorldP.y) / max(fwidth(vWorldP.y), 1e-5);
+if (below < -0.5) discard;
 if (vFade < 0.995 && grain(gl_FragCoord.xy) >= vFade) discard;
 `;
 
@@ -71,7 +73,7 @@ const FLOOR_DIM = /* glsl */ `
 
 /** Shows the inside of closed walls as a solid section when a storey is cut open. */
 export const SECTION = /* glsl */ `
-if (!gl_FrontFacing) outgoingLight = uPoche * mix(1.0, 0.35, uNight);
+outgoingLight = mix(uPoche * mix(1.0, 0.35, uNight), outgoingLight, gl_FrontFacing ? clamp(below + 0.5, 0.0, 1.0) : 0.0);
 `;
 
 export const floorMaterial = (floors: FloorState) => (material: MeshStandardMaterial, key: string, extra: Partial<Patch> = {}): MeshStandardMaterial =>

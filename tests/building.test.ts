@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mainBuilding } from '../src/config/index.ts';
 import { angleBetween, fitDistance, limitOrbit, NO_INSETS, type Orbit } from '../src/three/camera/orbit.ts';
-import { buildBuilding, BUILDING_PARTS, FLOOR_SLOTS } from '../src/three/exterior/buildingGeometry.ts';
+import { buildBuilding, BUILDING_PARTS, facadeWalls, FLOOR_SLOTS } from '../src/three/exterior/buildingGeometry.ts';
 import { buildFloorPlan, unitAt } from '../src/three/exterior/floorPlan.ts';
 import { computeMassing, pickingVolumes, pickLevel } from '../src/three/exterior/massing.ts';
 
@@ -60,4 +60,25 @@ test('a covered window needs more distance', () => {
   const o: Orbit = { azimuth: 0.4, elevation: 0.2, distance: 90, x: 0, y: 14, z: -8, fov: 30 };
   const box = { min: [-20, 0, -16], max: [20, 36, 0] } as const;
   assert.ok(fitDistance(o, box, 1440, 900, { ...NO_INSETS, right: 860 }) > fitDistance(o, box, 1440, 900, NO_INSETS));
+});
+
+test('the plan of an opened storey respects windows and loggias', () => {
+  for (const l of massing.levels) {
+    // Windows in the end walls stay open.
+    const [opening] = mainBuilding.sideOpenings;
+    const middle = -(opening.from + opening.to) / 2;
+    const corner = l.config.front.at(-1) === 'corner';
+    for (const [x0, z0, x1, z1] of facadeWalls(mainBuilding, massing, l)) {
+      if (!corner) assert.ok(!(x1 > l.x1 - 0.1 && x1 - x0 < 0.3 && z0 < middle && z1 > middle), `floor ${l.level}: end window is walled up`);
+    }
+    // Furniture ends at the glazing behind a loggia.
+    const at = l.config.front.indexOf('loggia');
+    if (at < 0) continue;
+    const bay = l.config.bays[0] + at;
+    const { position } = buildFloorPlan(mainBuilding, massing, l, null).model.toGeometry().attributes;
+    for (let i = 0; i < position.count; i++) {
+      const inBay = position.getX(i) > massing.edges[bay] + 0.25 && position.getX(i) < massing.edges[bay + 1] - 0.25;
+      assert.ok(!inBay || position.getZ(i) < -mainBuilding.loggiaDepth, `floor ${l.level}: furniture on the loggia`);
+    }
+  }
 });
