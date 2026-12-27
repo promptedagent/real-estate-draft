@@ -83,6 +83,7 @@ Everything a client changes lives in one folder. Copy `src/config/akacan`, edit 
 | Languages, contact, amenities, distances | `index.ts` | Config |
 | Apartments, areas, statuses, features | `building.ts` | Config |
 | Floors, facade bays, openings, terraces, heights | `building.ts` | Config, up to 13 floors |
+| Number of buildings | `buildings`, `mainBuilding` in `index.ts` | Config: one to explore, a second one stands beside it as scenery. Exploring several needs a switch in the interface. |
 | Camera views and the ones behind the page | `cameras`, `scenes` in `index.ts` | Config |
 | Price card, rooms, starting point, eye height | `tour.ts` | Config |
 | Sentences of the interface | `src/i18n/copy.ts` | Text. Check `apartment`, `grounds`, `footer` and `hero`, they describe this project. |

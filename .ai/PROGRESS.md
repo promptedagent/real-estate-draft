@@ -19,6 +19,7 @@ The journey is complete and works in the production build: page, opening flight,
 - `npm run e2e`: the production build in headless Edge with real mouse, keyboard and touch input. Every floor, every room, form, fullscreen, lost graphics context, links, interrupted flights, resizing in flight, console errors, outside requests, overflow in both languages.
 - GPU time per frame at 1440x900 on the integrated Radeon of the build machine, high quality: 8 to 12 ms per view.
 - Frame intervals in a visible Edge window (1275x679 at 150 % scaling, same machine): median 16.7 to 20.2 ms in every scene, 50 to 60 frames a second. Single long frames: up to 424 ms at the first click on "Explore" with an empty browser profile, about 120 ms with a used one, 55 to 138 ms at the first opening of a floor. Headless Edge caps its frame rate, so its intervals say nothing.
+- Memory over eight rounds of the whole journey (floor, card, tour, bathroom, day and night, language, back to the page): 789 DOM nodes, 216 listeners, 61 geometries, 28 textures and 61 shader programs after every round. The heap after garbage collection goes from 19.3 to 20.0 MB and levels off.
 - A clean clone installs with `npm ci`, passes the tests and builds a `dist` that is identical byte by byte.
 
 ## Architecture decisions
