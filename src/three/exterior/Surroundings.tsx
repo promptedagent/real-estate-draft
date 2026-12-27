@@ -50,6 +50,19 @@ const landMaterial = () =>
       vec3 green = vec3(0.165, 0.20, 0.08) * (0.80 + 0.40 * grain);
       vec3 rock = vec3(0.44, 0.41, 0.36);
       vec3 ground = mix(dry, green, smoothstep(0.22, 0.78, fields * 0.5 + scrub * 0.5));
+      // Fields and orchards: plots of different crops with rows and darker edges.
+      vec2 turned = vec2(q.x * 0.94 + q.y * 0.34, q.y * 0.94 - q.x * 0.34) + (softNoise(q * 0.012) - 0.5) * 26.0;
+      vec2 plot = turned / vec2(74.0, 48.0);
+      vec2 lot = floor(plot);
+      vec2 inside = min(fract(plot), 1.0 - fract(plot)) * vec2(74.0, 48.0);
+      float crop = cellHash(lot + 3.7);
+      vec3 tone = crop < 0.28 ? vec3(0.47, 0.38, 0.20) : crop < 0.52 ? vec3(0.20, 0.235, 0.095) : crop < 0.72 ? vec3(0.33, 0.235, 0.155) : vec3(0.29, 0.29, 0.13);
+      float along = (cellHash(lot + 9.1) < 0.5 ? turned.x : turned.y) * 2.1;
+      float rows = mix(0.5 + 0.5 * sin(along), 0.5, smoothstep(0.7, 2.4, fwidth(along)));
+      tone *= (0.80 + 0.34 * rows) * (0.86 + 0.28 * grain);
+      tone = mix(vec3(0.11, 0.13, 0.055), tone, smoothstep(0.6, 2.2, min(inside.x, inside.y)));
+      float tilled = smoothstep(96.0, 150.0, length(q)) * (1.0 - smoothstep(30.0, 80.0, vWorldP.y)) * smoothstep(-300.0, -240.0, q.y) * step(0.16, cellHash(lot + 5.3));
+      ground = mix(ground, tone, tilled * 0.82);
       float steep = 1.0 - normalize(vSlope).y;
       ground = mix(ground, rock, smoothstep(0.10, 0.34, steep + (scrub - 0.5) * 0.16) * smoothstep(60.0, 190.0, vWorldP.y));
       ground = mix(vec3(0.62, 0.55, 0.42), ground, smoothstep(-1.6, 1.2, vWorldP.y + (scrub - 0.5) * 1.2 + step(-200.0, vWorldP.z) * 6.0));
@@ -162,12 +175,13 @@ export function Surroundings({ foliage }: { foliage: Material }) {
     town.renderOrder = ORDER.country;
     root.add(town);
 
-    const trees = countryTrees(560);
+    const trees = countryTrees(1150);
     const colour = new Color();
     const rand = random(12);
-    for (const kind of ['olive', 'cypress'] as const) {
-      const items = trees.filter((t) => t.seed > 0.82 === (kind === 'cypress'));
-      const mesh = new InstancedMesh(plantGeometry(kind).toGeometry(), foliage, items.length);
+    const near = (t: { x: number; z: number }) => Math.hypot(t.x, t.z) < 165;
+    for (const [kind, far] of [['olive', false], ['olive', true], ['cypress', false], ['cypress', true]] as const) {
+      const items = trees.filter((t) => t.seed > 0.82 === (kind === 'cypress') && near(t) !== far);
+      const mesh = new InstancedMesh(plantGeometry(kind, far).toGeometry(), foliage, items.length);
       items.forEach((t, i) => {
         const size = kind === 'olive' ? t.scale * 1.5 : t.scale * 1.05;
         mesh.setMatrixAt(i, matrix.compose(new Vector3(t.x, t.y - 0.2, t.z), turn.setFromAxisAngle(UP, t.seed * 40), new Vector3(size, size, size)));

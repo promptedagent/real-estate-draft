@@ -46,7 +46,7 @@ export interface Job {
   counter: SharedArrayBuffer;
 }
 
-export type Task = { pass: 'direct' } | { pass: 'gather'; rays: number; portalRays: number } | { pass: 'open'; rays: number } | { pass: 'stop' };
+export type Task = { pass: 'direct' } | { pass: 'gather'; rays: number; portalRays: number } | { pass: 'open'; rays: number; from: number; to: number; reach: number } | { pass: 'stop' };
 
 const CHUNK = 256;
 const LIFT = 0.0012;
@@ -58,6 +58,16 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 const fract = (x: number): number => x - Math.floor(x);
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+// The sky of `src/three/materials/atmosphere.ts`, one row for red, green and blue each.
+/** Horizon far from and near the sun, the same a little higher, half way up, overhead. */
+const DAY = [[1.1, 1.34, 0.98, 1.12, 0.56, 0.2], [0.8, 0.86, 0.82, 0.88, 0.68, 0.38], [0.6, 0.46, 0.72, 0.64, 0.86, 0.7]] as const;
+/** Horizon, above it, overhead. */
+const NIGHT = [[0.052, 0.018, 0.005], [0.088, 0.04, 0.013], [0.158, 0.104, 0.044]] as const;
+const GROUND = [0.335, 0.265, 0.2, 0.021, 0.02, 0.024] as const;
+/** The moon as it stands during the tour. */
+const MOON = [0.2375, 0.1908, 0.9525] as const;
 const hash = (i: number, k: number): number => {
   let h = Math.imul(i ^ (k * 0x9e3779b1), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
@@ -129,28 +139,23 @@ function start(job: Job): void {
 
   function sky(x: number, y: number, z: number): void {
     if (y < 0) {
-      // Paving and grass in the sun, street lamps by night.
-      seen[0] = 0.38;
-      seen[1] = 0.35;
-      seen[2] = 0.285;
-      seen[3] = 0.034;
-      seen[4] = 0.025;
-      seen[5] = 0.017;
+      // Paving and grass in the low sun, the moon and garden lamps by night.
+      for (let k = 0; k < 6; k++) seen[k] = GROUND[k];
       return;
     }
     const toSun = Math.max(0, x * sun[0] + y * sun[1] + z * sun[2]);
-    const flat = Math.hypot(x, z) || 1;
-    const toWest = Math.max(0, (x * -0.86 + z * -0.51) / flat);
-    const [a, b, c, d] = [smooth(0, 0.26, y), smooth(0.12, 0.85, y), smooth(0, 0.32, y), smooth(0.2, 1, y)];
-    const near = Math.pow(toSun, 5) * 0.2 + Math.pow(toSun, 90) * 0.5;
-    const west = Math.pow(toWest, 3) * Math.exp(-y * 9) * 0.55;
-    const mix = (p: number, q: number, r: number, s: number, t: number) => (p + (q - p) * s) * (1 - t) + r * t;
-    seen[0] = 0.78 * (mix(0.8, 0.42, 0.13, a, b) + near);
-    seen[1] = 0.78 * (mix(0.86, 0.62, 0.33, a, b) + near * 0.72);
-    seen[2] = 0.78 * (mix(0.92, 0.9, 0.72, a, b) + near * 0.46);
-    seen[3] = 0.78 * (mix(0.115, 0.03, 0.008, c, d) + west * 0.42);
-    seen[4] = 0.78 * (mix(0.115, 0.046, 0.014, c, d) + west * 0.19);
-    seen[5] = 0.78 * (mix(0.165, 0.105, 0.038, c, d) + west * 0.1);
+    const toMoon = Math.max(0, x * MOON[0] + y * MOON[1] + z * MOON[2]);
+    const side = (0.5 + (0.5 * (x * sun[0] + z * sun[2])) / ((Math.hypot(x, z) || 1) * Math.hypot(sun[0], sun[2]))) ** 2;
+    const [a, b, c, d, e] = [smooth(0, 0.16, y), smooth(0.08, 0.4, y), smooth(0.28, 0.92, y), smooth(0, 0.3, y), smooth(0.18, 1, y)];
+    const glare = toSun ** 6 * 0.26 + toSun ** 160 * 0.9;
+    const halo = toMoon ** 22 * 0.085 + toMoon ** 380 * 0.26;
+    for (let k = 0; k < 3; k++) {
+      const [far, near, farHigh, nearHigh, middle, top] = DAY[k];
+      const low = mix(mix(far, near, side), mix(farHigh, nearHigh, side), a);
+      seen[k] = 0.78 * (mix(mix(low, middle, b), top, c) + [1, 0.62, 0.3][k] * glare);
+      const [rim, dark, zenith] = NIGHT[k];
+      seen[k + 3] = 0.78 * (mix(mix(rim, dark, d), zenith, e) + [0.44, 0.58, 0.88][k] * halo);
+    }
   }
 
   /** Share of light that passes sheer cloth before distance `far`. */
@@ -484,37 +489,46 @@ function start(job: Job): void {
     }
   }
 
-  /** Share of the surroundings that a facade point sees; surfaces nearby return a little light. */
-  function openAt(i: number, rays: number): void {
+  /**
+   * Share of the surroundings that a facade point sees; surfaces nearby return a little light.
+   * The second value is the light of lit windows that reaches the point at night.
+   */
+  function openAt(i: number, rays: number, reach: number): void {
     locate(i);
     const [r1, r2] = [hash(i, 1), hash(i, 2)];
     const [ox, oy, oz] = [px + nx * 0.004, py + ny * 0.004, pz + nz * 0.004];
     let total = 0;
+    let warm = 0;
     let open = 0;
     for (let k = 0; k < rays; k++) {
       const u = fract((k + 0.5) / rays + r1);
       const a = TURN * fract(mirrorBits(k) + r2);
       const r = Math.sqrt(u);
       const [lx, ly, lz] = [r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - u)];
-      if (!tracer.trace(ox, oy, oz, ax * lx + bx * ly + nx * lz, ay * lx + by * ly + ny * lz, az * lx + bz * ly + nz * lz, 70)) total += 1;
+      if (!tracer.trace(ox, oy, oz, ax * lx + bx * ly + nx * lz, ay * lx + by * ly + ny * lz, az * lx + bz * ly + nz * lz, reach)) total += 1;
       else if (tracer.back) continue;
-      else total += ref[tracer.id * 6];
+      else {
+        total += ref[tracer.id * 6];
+        warm += ref[tracer.id * 6 + 1];
+      }
       open++;
     }
-    gather[i * 2] = total / Math.max(1, open);
-    gather[i * 2 + 1] = open / rays;
+    gather[i * 3] = total / Math.max(1, open);
+    gather[i * 3 + 1] = open / rays;
+    gather[i * 3 + 2] = warm / Math.max(1, open);
   }
 
   parentPort!.on('message', (task: Task) => {
     if (task.pass === 'stop') return parentPort!.close();
+    const end = task.pass === 'open' ? task.to : job.points;
     for (;;) {
       const from = Atomics.add(counter, 0, CHUNK);
-      if (from >= job.points) break;
-      const to = Math.min(job.points, from + CHUNK);
+      if (from >= end) break;
+      const to = Math.min(end, from + CHUNK);
       for (let i = from; i < to; i++) {
         if (task.pass === 'direct') directAt(i);
         else if (task.pass === 'gather') gatherAt(i, task.rays, task.portalRays);
-        else openAt(i, task.rays);
+        else openAt(i, task.rays, task.reach);
       }
     }
     parentPort!.postMessage('done');

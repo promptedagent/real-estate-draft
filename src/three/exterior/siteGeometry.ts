@@ -1,7 +1,9 @@
-import { Color, Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import { lettering, MARK, outline } from '../../brand/lettering.ts';
 import { FACE, Frame, MeshBuilder, random } from '../geometry/MeshBuilder.ts';
+import { buildGardens } from './gardens.ts';
 import type { PlantKind } from './plants.ts';
+import { car, lounger, painter, parasol, type Paint, type PaintName } from './props.ts';
 
 // Everything around the main block: forecourt, gate, guard house, planting, pool terrace
 // and street. The street side follows the supplied photograph; the rear is an assumption.
@@ -17,6 +19,8 @@ export interface Plant {
   z: number;
   scale: number;
   turn: number;
+  /** Left out first when the machine is slow. */
+  extra: boolean;
 }
 
 export interface Site {
@@ -24,33 +28,14 @@ export interface Site {
   plants: Plant[];
   /** x, y, z and reach of every outdoor light. */
   lamps: readonly (readonly [number, number, number, number])[];
+  /** Small lights: place on the ground and reach. */
+  glims: (readonly [number, number, number, number])[];
 }
 
 /** East of the building, below the loggia of the apartment with a tour. */
 export const POOL = { x0: 37.5, x1: 46.5, z0: -31, z1: -8 } as const;
 const STREET = { z0: 31, z1: 40.5, y: -0.15 } as const;
 const GATE_Z = 20;
-
-const PAINT = {
-  render: ['#ece9e3', 0.93, 0],
-  charcoal: ['#34363b', 0.5, 0.3],
-  black: ['#17181a', 0.55, 0.2],
-  kerbDark: ['#1d1e21', 0.85, 0],
-  kerbLight: ['#e4e2dc', 0.85, 0],
-  silver: ['#d5d6d8', 0.26, 1],
-  soil: ['#3b2f26', 1, 0],
-  stone: ['#a8a196', 0.85, 0],
-  teak: ['#8d6a49', 0.7, 0],
-  linen: ['#ded8cc', 0.95, 0],
-  tile: ['#7fb9bd', 0.4, 0],
-  line: ['#d9d6cf', 0.9, 0],
-  carWhite: ['#dfe0e0', 0.28, 0.1],
-  carGrey: ['#5a5e63', 0.3, 0.5],
-  carBlack: ['#141517', 0.25, 0.3],
-  carGlass: ['#0c0e10', 0.08, 0.2],
-  tyre: ['#131314', 0.9, 0],
-} as const satisfies Record<string, readonly [string, number, number]>;
-type PaintName = keyof typeof PAINT;
 
 const LAMPS: readonly (readonly [number, number, number, number])[] = [
   [-20, 4.3, 9.6, 9], [-6.5, 4.3, 9.6, 9], [9, 4.3, 9.6, 9], [22, 4.3, 9.6, 9],
@@ -76,18 +61,15 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   };
   const rand = random(7);
   const plants: Plant[] = [];
-
-  const paint = (name: PaintName): MeshBuilder => {
-    const [hex, roughness, metalness] = PAINT[name];
-    const c = new Color(hex);
-    return solid.set('aTint', c.r, c.g, c.b).set('aSurface', roughness, metalness);
-  };
+  const glims: Site['glims'] = [];
+  let extra = false;
+  const paint = painter(solid);
 
   /** Flat ground, divided finely enough to carry baked shade. */
   const ground = (part: SitePart, x0: number, z0: number, x1: number, z1: number, y = 0, cell = 1.6) =>
     parts[part].rect([x0, y, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], { sx: Math.max(1, Math.round((x1 - x0) / cell)), sy: Math.max(1, Math.round((z1 - z0) / cell)) });
 
-  const plant = (kind: PlantKind, x: number, z: number, scale = 1, y = 0, turn = rand() * Math.PI * 2) => plants.push({ kind, x, y, z, scale, turn });
+  const plant = (kind: PlantKind, x: number, z: number, scale = 1, y = 0, turn = rand() * Math.PI * 2) => plants.push({ kind, x, y, z, scale, turn, extra });
 
   /** Fills a strip with plants, evenly but not in rows. */
   const bed = (kinds: readonly PlantKind[], x0: number, z0: number, x1: number, z1: number, y: number, spacing: number, scale: readonly [number, number]) => {
@@ -151,7 +133,7 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   for (let i = -26; i <= 26; i++) paint('line').rect([i * 6 - 1.3, STREET.y + 0.012, 35.82], [2.6, 0, 0], [0, 0, -0.14]);
 
   // Planted walk along the glazed ground floor, open at the entrance.
-  for (const [x0, x1] of [[-24.5, -3.6], [2.7, 24.5]] as const) {
+  for (const [x0, x1] of [[-24.5, -3.6], [2.7, 8.3]] as const) {
     planter(x0, 4.4, x1, 6.4, 0.55);
     bed(['shrub', 'shrub', 'strap', 'shrub', 'strap', 'flowers'], x0 + 0.3, 4.6, x1 - 0.3, 6.2, 0.45, 0.85, [0.75, 1.15]);
   }
@@ -197,6 +179,21 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
 
   poolTerrace(paint, frame, parts);
   parking(paint, frame);
+  buildGardens({
+    paint,
+    frame,
+    parts,
+    rand,
+    plant,
+    bed,
+    ground,
+    filler: (fn) => {
+      extra = true;
+      fn();
+      extra = false;
+    },
+    glim: (x, z, reach, y = 0) => glims.push([x, y + 0.03, z, reach]),
+  });
 
   // Boundary hedge.
   for (let x = -45; x <= 62; x += 1.35) plant('shrub', x, -61.2 + rand() * 0.4, 1.7 + rand() * 0.3);
@@ -206,11 +203,15 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
   }
   // Trees, lowest on the camera's usual path at the front corner.
   for (const [x, z, s] of [[35.2, -33.5, 1.05], [49.4, -34, 1.12], [57.6, -28, 1], [57.8, -16, 1.1], [35, -4.4, 0.98], [49.5, -3.6, 1.04], [58, 2.6, 0.92], [35.4, 3.6, 0.9]] as const) plant('palm', x, z, s);
-  for (const [x, z, s] of [[-39, -8, 1.3], [-38, -24, 1.45], [-40, -40, 1.35], [-36, -53, 1.4], [-20, -55, 1.3], [-4, -54, 1.45], [12, -55, 1.3], [28, -53, 1.4], [44, -54, 1.35], [55, -50, 1.3], [-24, -24, 0.95], [-10, -24, 1], [4, -24, 0.95], [18, -24, 1]] as const) plant('olive', x, z, s);
+  for (const [x, z, s] of [[-36, -53, 1.4], [-20, -55, 1.3], [-4, -54, 1.45], [12, -55, 1.3], [28, -53, 1.4], [44, -54, 1.35], [55, -50, 1.3], [-24, -24, 0.95], [-10, -24, 1], [4, -24, 0.95], [18, -24, 1]] as const) plant('olive', x, z, s);
   for (const [x, z, s] of [[-43, 12, 0.8], [-43.4, 15.4, 0.88], [-43, 18.8, 0.78], [61, 10, 0.8], [61, 13.6, 0.88], [61, 17.2, 0.8]] as const) plant('cypress', x, z, s);
-  for (const [x, z] of [[-39.5, 23.5], [44, 14], [53, 16]] as const) plant('olive', x, z, 1.2);
+  for (const [x, z] of [[-39.5, 23.5], [42.6, 16.8], [53, 16]] as const) plant('olive', x, z, 1.2);
   bed(['shrub', 'strap', 'shrub', 'flowers'], -33.5, -40, -30.8, 3, 0, 2.6, [0.8, 1.3]);
-  bed(['shrub', 'strap'], 30.6, -41, 32.2, -1, 0, 1.5, [0.7, 1.05]);
+  // Raised beds between the block and the pool, with a way through.
+  for (const [z0, z1] of [[-41.2, -23.6], [-19.6, -1.8]] as const) {
+    planter(30.5, z0, 32.4, z1, 0.36, 'stone');
+    bed(['shrub', 'lavender', 'strap', 'grass', 'shrub'], 30.8, z0 + 0.3, 32.1, z1 - 0.3, 0.28, 0.95, [0.7, 1.1]);
+  }
 
   // Lamp posts.
   for (const [x, y, z] of LAMPS) {
@@ -219,10 +220,8 @@ export function buildSite(gateText: string, sign: { text: string; x: number; y: 
     paint('black').box(x - 0.09, y, z - 0.09, x + 0.09, y + 0.09, z + 0.62);
     parts.lamp.rect([x - 0.07, y - 0.006, z + 0.1], [0.14, 0, 0], [0, 0, 0.48]);
   }
-  return { parts, plants, lamps: LAMPS };
+  return { parts, plants, lamps: LAMPS, glims };
 }
-
-type Paint = (name: PaintName) => MeshBuilder;
 
 /** Charcoal beam with metal lettering on a white portal leg, and the slatted sliding gate. */
 function gate(paint: Paint, frame: Frame, text: string): void {
@@ -333,22 +332,8 @@ function poolTerrace(paint: Paint, frame: Frame, parts: Record<SitePart, MeshBui
   rim.box(x0 - t, -0.05, z0, x0, 0.045, z1, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 12] });
   rim.box(x1, -0.05, z0, x1 + t, 0.045, z1, { skip: FACE.ny | FACE.pz | FACE.nz, seg: [1, 1, 12] });
 
-  const lounger = () => {
-    const wood = paint('teak');
-    wood.box(-0.33, 0.24, -0.95, 0.33, 0.3, 0.95);
-    for (const x of [-0.29, 0.23]) for (const z of [-0.85, 0.75]) wood.box(x, 0, z, x + 0.06, 0.24, z + 0.06, { skip: FACE.ny | FACE.py });
-    const cloth = paint('linen');
-    cloth.box(-0.3, 0.3, -0.35, 0.3, 0.39, 0.92);
-    frame.with(new Matrix4().makeRotationX(0.75).setPosition(0, 0.34, -0.36), () => cloth.box(-0.3, -0.04, -0.72, 0.3, 0.05, 0));
-  };
-  for (let i = 0; i < 9; i++) frame.at(x1 + 2.3, 0, z0 + 1.6 + i * 2.45, Math.PI / 2, lounger);
-  const umbrella = () => {
-    paint('teak').cylinder(0, 0, 0, 2.62, 0.03, 0.03, 8);
-    const cloth = paint('linen');
-    cloth.cylinder(0, 0, 2.28, 2.72, 1.55, 0.04, 8, { top: false });
-    cloth.disc(0, 2.28, 0, 1.55, 8, false);
-  };
-  for (let i = 0; i < 4; i++) frame.at(x1 + 2.9, 0, z0 + 2.85 + i * 4.9, 0.4, umbrella);
+  for (let i = 0; i < 9; i++) frame.at(x1 + 2.3, 0, z0 + 1.6 + i * 2.45, Math.PI / 2, () => lounger(paint));
+  for (let i = 0; i < 4; i++) frame.at(x1 + 2.9, 0, z0 + 2.85 + i * 4.9, 0.4, () => parasol(paint));
 
   // Shaded lounge at the end of the pool.
   frame.at(38, 0, -40.6, 0, () => {
@@ -369,22 +354,6 @@ function poolTerrace(paint: Paint, frame: Frame, parts: Record<SitePart, MeshBui
     paint('teak').box(3.1, 0.28, 2.4, 4.9, 0.36, 3.5);
     paint('teak').box(3.3, 0, 2.6, 4.7, 0.28, 3.3, { skip: FACE.ny });
   });
-}
-
-function car(paint: Paint, colour: PaintName): void {
-  // Profile drawn along x, extruded across the width.
-  const body = paint(colour);
-  body.prism([[-2.15, 0.3], [2.12, 0.3], [2.18, 0.62], [2.02, 0.82], [1.0, 0.95], [-1.9, 0.98], [-2.14, 0.86]], -0.88, 0.88, { back: true });
-  body.prism([[0.98, 0.94], [0.2, 1.42], [-1.05, 1.46], [-1.86, 0.98]], -0.72, 0.72, { back: true });
-  const glass = paint('carGlass');
-  glass.prism([[0.82, 0.98], [0.16, 1.37], [-1.0, 1.4], [-1.62, 1.0]], -0.735, 0.735, { back: true, sides: false });
-  glass.rect([1.0, 0.96, 0.64], [0, 0, -1.28], [-0.76, 0.45, 0]);
-  const tyre = paint('tyre');
-  for (const x of [-1.38, 1.36]) {
-    for (const z of [-0.9, 0.72]) {
-      tyre.frame.with(new Matrix4().makeRotationX(Math.PI / 2).setPosition(x, 0.32, z), () => tyre.cylinder(0, 0, 0, 0.18, 0.32, 0.32, 14, { bottom: true }));
-    }
-  }
 }
 
 function parking(paint: Paint, frame: Frame): void {

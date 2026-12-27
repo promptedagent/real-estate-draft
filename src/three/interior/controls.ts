@@ -78,6 +78,12 @@ function followTrip(dt: number): boolean {
   const target = trip.points[0];
   w.pitch = approach(w.pitch, -0.04, 3, dt);
   if (!target) {
+    // Rolls to a stop while turning, otherwise the rest of the speed comes out afterwards.
+    velocity.x = approach(velocity.x, 0, 9, dt);
+    velocity.z = approach(velocity.z, 0, 9, dt);
+    const [nx, nz] = walk(x, z, velocity.x * dt, velocity.z * dt);
+    w.x = APARTMENT.x + nx;
+    w.z = APARTMENT.z + nz;
     const left = angleBetween(w.yaw, trip.heading);
     w.yaw += left * (1 - Math.exp(-4.5 * dt));
     if (Math.abs(left) < 0.01) trip = null;
@@ -159,7 +165,8 @@ export function attachWalk(): () => void {
     held.delete(event.code);
     stage.invalidate();
   };
-  const locked = () => document.pointerLockElement !== null;
+  // Some phones do not know the property at all.
+  const locked = () => Boolean(document.pointerLockElement);
   const down = (event: PointerEvent) => {
     if (!active() || !(event.target instanceof HTMLElement) || !event.target.closest('[data-stage]')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;

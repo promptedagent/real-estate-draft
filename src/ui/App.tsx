@@ -11,7 +11,13 @@ import { TopBar } from './TopBar.tsx';
 const Experience = lazy(() => import('../three/Experience.tsx'));
 const Hud = lazy(() => import('./Hud.tsx'));
 
-const withoutModel = () => useApp.getState().set({ webgl: false, broken: true, ready: true, introDone: true, skipIntro: true });
+const withoutModel = () => {
+  const s = useApp.getState();
+  s.set({ webgl: false, broken: true, ready: true, introDone: true, skipIntro: true });
+  // Explorer and tour consist of the model alone.
+  if (s.view === 'tour') s.enterTour();
+  else if (s.view === 'explore') s.goHome();
+};
 
 /** The page stays usable when the 3D code cannot start. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -79,7 +85,7 @@ function Lost() {
 function useEscape(): void {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.pointerLockElement || document.fullscreenElement) return;
+      if (event.key !== 'Escape' || event.repeat || document.pointerLockElement || document.fullscreenElement) return;
       const s = useApp.getState();
       if (s.view === 'tour') s.leaveTour();
       else if (s.view === 'floor') s.unit ? s.selectUnit(null) : s.closeFloor();
@@ -95,7 +101,7 @@ function useDocument(): void {
   const { t, lang } = useTexts();
   const night = useApp((s) => s.night);
   const view = useApp((s) => s.view);
-  const intro = useApp((s) => (s.introDone ? 'done' : s.landing ? 'landing' : s.ready || s.skipIntro ? 'opening' : 'loading'));
+  const intro = useApp((s) => (s.introDone ? 'done' : s.landing || s.skipIntro ? 'landing' : s.ready ? 'opening' : 'loading'));
   useEffect(() => {
     const root = document.documentElement;
     root.lang = lang;

@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { project, type CameraPreset } from '../../config/index.ts';
 import { levelOf, massing } from '../reveal.ts';
 import { clamp, fitDistance, NO_INSETS, type Bounds, type Insets, type Orbit } from './orbit.ts';
@@ -60,6 +61,15 @@ export function presetOrbit(id: string, size: Size, insets: Insets): Orbit {
   }
   orbit.distance = clamp(fitDistance(orbit, BUILDING_BOX, size.width, size.height, insets), 60, 175);
   return orbit;
+}
+
+/** Direction from the camera of an orbit through a point of the window, given as shares of its width and height. */
+export function through(o: Orbit, { width, height }: Size, insets: Insets, [px, py]: readonly [number, number]): Vector3 {
+  const scale = Math.tan((o.fov * Math.PI) / 360) / (height / 2);
+  const right = (px * width - (width + insets.left - insets.right) / 2) * scale;
+  const up = ((height + insets.top - insets.bottom) / 2 - py * height) * scale;
+  const [sa, ca, se, ce] = [Math.sin(o.azimuth), Math.cos(o.azimuth), Math.sin(o.elevation), Math.cos(o.elevation)];
+  return new Vector3(-sa * ce + ca * right - sa * se * up, -se + ce * up, -ca * ce - sa * right - ca * se * up).normalize();
 }
 
 /** Looks down on an opened storey. Narrow windows view it from its end, so it fills the height. */

@@ -12,7 +12,7 @@ import { Exterior } from './exterior/Exterior.tsx';
 import { FloorPlan } from './exterior/FloorPlan.tsx';
 import { attachWalk, goToRoom } from './interior/controls.ts';
 import { APARTMENT } from './interior/place.ts';
-import { density, Pace } from './Pace.tsx';
+import { Pace } from './Pace.tsx';
 import { attachPointer } from './pointer.ts';
 import { apartment } from './reveal.ts';
 import { stage } from './stage.ts';
@@ -68,11 +68,11 @@ function Debug() {
 export default function Experience() {
   useEffect(attachPointer, []);
   useEffect(attachWalk, []);
-  const sharpness = useApp((s) => s.sharpness);
   return (
     <Canvas
       frameloop="demand"
-      dpr={density(sharpness)}
+      // Only a start: Pace takes over with the first frame.
+      dpr={[1, 1.75]}
       shadows={{ type: PCFShadowMap, autoUpdate: false }}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false, toneMapping: CustomToneMapping, toneMappingExposure: 0.78 }}
       camera={{ fov: 30, near: 1, far: 5000 }}

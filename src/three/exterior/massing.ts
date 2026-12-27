@@ -6,7 +6,7 @@ import type { BuildingConfig, FloorConfig } from '../../config/types.ts';
 /** Height of the slab edge below and above the finished floor level. */
 export const SLAB_BELOW = 0.5;
 export const SLAB_ABOVE = 0.08;
-const BALUSTRADE = 1.1;
+export const BALUSTRADE = 1.1;
 
 export interface Level {
   level: number;

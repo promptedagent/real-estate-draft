@@ -4,21 +4,22 @@ import { MeshBuilder, random, type V3 } from '../geometry/MeshBuilder.ts';
 // and are drawn as instances. Normals point away from the middle of the plant, which
 // gives soft, even shading instead of visible flat cards.
 
-export const PLANT_KINDS = ['shrub', 'flowers', 'strap', 'ear', 'palm', 'cypress', 'olive', 'pine'] as const;
+export const PLANT_KINDS = ['shrub', 'flowers', 'strap', 'ear', 'palm', 'cypress', 'olive', 'pine', 'tree', 'grass', 'lavender', 'bougainvillea', 'agave'] as const;
 export type PlantKind = (typeof PLANT_KINDS)[number];
 
-/** Atlas cells, four columns by two rows. */
-const CELL = { pine: 0, leafy: 1, shrub: 2, flower: 3, frond: 4, ear: 5, strap: 6, cypress: 7 } as const;
+/** Atlas cells, four columns by three rows. */
+const CELL = { pine: 0, leafy: 1, shrub: 2, flower: 3, frond: 4, ear: 5, strap: 6, cypress: 7, meadow: 8, lavender: 9, bougainvillea: 10, crown: 11 } as const;
+const ROWS = 3;
 
 /** A solid spot of the atlas, used for trunks and stems. */
-const TRUNK_UV: readonly [number, number] = [0.125, 0.545];
-const STEM_UV: readonly [number, number] = [0.125, 0.06];
+const TRUNK_UV: readonly [number, number] = [0.125, 0.6967];
+const STEM_UV: readonly [number, number] = [0.125, 0.3733];
 
 const window = (cell: number): readonly [number, number, number, number] => {
   const column = cell % 4;
   const row = Math.floor(cell / 4);
   const pad = 0.004;
-  return [column / 4 + pad, 1 - (row + 1) / 2 + pad, (column + 1) / 4 - pad, 1 - row / 2 - pad];
+  return [column / 4 + pad, 1 - (row + 1) / ROWS + pad, (column + 1) / 4 - pad, 1 - row / ROWS - pad];
 };
 
 const norm = (v: V3): V3 => {
@@ -181,10 +182,71 @@ const BUILD: Record<PlantKind, (b: MeshBuilder, rand: () => number) => void> = {
       crown(b, rand, CELL.pine, [x, y, z], [r, r * 0.6, r], 13, 1.45, 0.4);
     }
   },
+  // Street tree with a clear stem and a round crown.
+  tree: (b, rand) => {
+    stem(b, [[0, 0, 0], [0.03, 1.5, 0.02], [0, 2.9, 0]], 0.13, 0.085, TRUNK_UV, [1.25, 1.15, 1.05], 7);
+    for (const [x, z] of [[0.75, 0.3], [-0.6, 0.55], [-0.2, -0.8]]) stem(b, [[0, 2.3, 0], [x, 3.7, z]], 0.06, 0.03, TRUNK_UV, [1.25, 1.15, 1.05], 5);
+    crown(b, rand, CELL.crown, [0, 4.25, 0], [1.75, 1.5, 1.75], 44, 1.5);
+  },
+  grass: (b) => tuft(b, CELL.meadow, 3, 0.78, 0.86, 0.5),
+  lavender: (b) => tuft(b, CELL.lavender, 4, 0.66, 0.78, 0.55),
+  bougainvillea: (b, rand) => {
+    crown(b, rand, CELL.bougainvillea, [0, 0.95, 0], [0.95, 0.85, 0.8], 18, 1.12, 0, 0.35);
+    crown(b, rand, CELL.shrub, [0, 0.45, 0], [0.7, 0.4, 0.6], 7, 0.9, 0, 0.3);
+  },
+  agave: (b, rand) => {
+    const leaves = 17;
+    for (let i = 0; i < leaves; i++) {
+      const a = i * 2.39996;
+      const inner = i / leaves;
+      const l = (0.82 - inner * 0.24) * (0.9 + rand() * 0.2);
+      const rise = 0.32 + inner * 1.0;
+      const dir: V3 = [Math.cos(a) * Math.cos(rise), Math.sin(rise), Math.sin(a) * Math.cos(rise)];
+      const across: V3 = [-Math.sin(a), 0, Math.cos(a)];
+      const up = norm(cross(across, dir));
+      const first = b.vertexCount;
+      for (const [t, w] of [[0.02, 0.055], [0.4, 0.085], [0.78, 0.05], [1, 0.002]]) {
+        const sag = 0.16 * t * t * (1 - inner * 0.7);
+        const s = 0.62 + 0.5 * t;
+        b.set('color', 1.25 * s, 1.5 * s, 1.55 * s);
+        for (const side of [-1, 0, 1]) {
+          const lift = side === 0 ? -w * 0.45 : 0;
+          const n = norm([up[0] - across[0] * side * 0.5, up[1] + 0.3, up[2] - across[2] * side * 0.5]);
+          b.vertex(dir[0] * l * t + across[0] * w * side + up[0] * lift, 0.05 + dir[1] * l * t - sag + up[1] * lift, dir[2] * l * t + across[2] * w * side + up[2] * lift, n[0], n[1], n[2], STEM_UV[0], STEM_UV[1]);
+        }
+      }
+      for (let j = 0; j < 3; j++) {
+        for (let k = 0; k < 2; k++) {
+          const p = first + j * 3 + k;
+          b.triangle(p, p + 1, p + 4);
+          b.triangle(p, p + 4, p + 3);
+        }
+      }
+    }
+  },
 };
 
-export function plantGeometry(kind: PlantKind): MeshBuilder {
+/** Crossing upright cards that grow from the ground. */
+function tuft(b: MeshBuilder, cell: number, count: number, height: number, width: number, low: number): void {
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI + 0.3;
+    card(b, cell, [Math.cos(a * 3) * 0.06, height / 2, Math.sin(a * 3) * 0.06], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)], height, width, [0, -0.2, 0], (p) => low + (1 - low) * Math.min(1, p[1] / height));
+  }
+}
+
+/** Trees far away get by with a few large cards. */
+const FAR: Partial<typeof BUILD> = {
+  olive: (b, rand) => {
+    stem(b, [[0, 0, 0], [0, 2, 0]], 0.16, 0.1, TRUNK_UV, [1, 0.95, 0.9], 4);
+    crown(b, rand, CELL.leafy, [0, 2.9, 0], [1.25, 0.9, 1.25], 11, 2.1);
+  },
+  cypress: (b) => {
+    for (const a of [0.2, 1.25, 2.3]) card(b, CELL.cypress, [0, 4, 0], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)], 7.6, 1.9, [0, 2, 0], (p) => 0.55 + 0.05 * p[1]);
+  },
+};
+
+export function plantGeometry(kind: PlantKind, far = false): MeshBuilder {
   const builder = new MeshBuilder({ attributes: { color: 3 } });
-  BUILD[kind](builder, random(900 + PLANT_KINDS.indexOf(kind) * 31));
+  ((far && FAR[kind]) || BUILD[kind])(builder, random(900 + PLANT_KINDS.indexOf(kind) * 31));
   return builder;
 }

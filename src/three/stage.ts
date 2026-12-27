@@ -6,14 +6,15 @@ import { FLOOR_SLOTS } from './exterior/buildingGeometry.ts';
 
 const deg = Math.PI / 180;
 
-/** Direction towards the morning sun: south-east, so it reaches the front and the side. */
-export const SUN_AZIMUTH = 38 * deg;
-export const SUN_ELEVATION = 27 * deg;
-export const sunDirection = new Vector3(
-  Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
-  Math.sin(SUN_ELEVATION),
-  Math.cos(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
-);
+/** Unit vector towards a point of the sky: 0 lies above the street, positive angles go to the right. */
+export const heading = (azimuth: number, elevation: number): Vector3 =>
+  new Vector3(Math.sin(azimuth * deg) * Math.cos(elevation * deg), Math.sin(elevation * deg), Math.cos(azimuth * deg) * Math.cos(elevation * deg));
+
+/** The low, golden sun reaches the front, the pool side and deep into the living room. */
+export const sunDirection = heading(60, 15);
+/** Linear colour and strength of sunlight, shared by the scene, the apartment and the bake. */
+export const SUN_COLOUR = [1, 0.69, 0.4] as const;
+export const SUN_POWER = 6.4;
 
 const slots = (value: number) => ({ value: new Float32Array(FLOOR_SLOTS).fill(value) });
 
@@ -33,6 +34,8 @@ export const stage = {
   /** 0 is day, 1 is night. */
   night: { value: 0 },
   sun: { value: sunDirection },
+  /** Where the moon stands. Every camera view has its own place for it. */
+  moon: { value: heading(-167, 16) },
   /** Seconds, only advances while frames are drawn. */
   time: { value: 0 },
   /** The block visitors explore. */

@@ -67,12 +67,18 @@ export const isFree = (x: number, z: number, radius = RADIUS): boolean =>
 
 const CELL = 0.13;
 const GRID = { x0: -0.2, z0: -14, nx: 58, nz: 132 } as const;
+/** 0 blocked, 1 only just wide enough, 2 comfortable. */
 let open: Uint8Array | null = null;
 
 function grid(): Uint8Array {
   if (open) return open;
   open = new Uint8Array(GRID.nx * GRID.nz);
-  for (let j = 0; j < GRID.nz; j++) for (let i = 0; i < GRID.nx; i++) open[j * GRID.nx + i] = isFree(GRID.x0 + i * CELL, GRID.z0 + j * CELL, RADIUS + 0.03) ? 1 : 0;
+  for (let j = 0; j < GRID.nz; j++) {
+    for (let i = 0; i < GRID.nx; i++) {
+      const [x, z] = [GRID.x0 + i * CELL, GRID.z0 + j * CELL];
+      open[j * GRID.nx + i] = isFree(x, z, RADIUS + 0.03) ? 2 : isFree(x, z, RADIUS - 0.035) ? 1 : 0;
+    }
+  }
   return open;
 }
 
@@ -120,7 +126,8 @@ export function route(from: readonly [number, number], to: readonly [number, num
         const m = b * nx + a;
         if (!free[m] || done[m]) continue;
         if (di && dj && (!free[j * nx + a] || !free[b * nx + i])) continue;
-        const next = cost[k] + Math.hypot(di, dj);
+        // Narrow places are used when there is no other way.
+        const next = cost[k] + Math.hypot(di, dj) * (free[m] === 2 ? 1 : 4);
         if (next < cost[m]) {
           cost[m] = next;
           previous[m] = k;

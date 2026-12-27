@@ -424,7 +424,7 @@ const textures: Record<string, () => Promise<void>> = {
   },
 };
 
-/** Eight plant cells, 512 px each, in a 4 x 2 atlas with alpha. */
+/** Twelve plant cells, 512 px each, in a 4 x 3 atlas with alpha. */
 async function foliageAtlas(): Promise<void> {
   const C = 512;
   const rand = random(404);
@@ -566,13 +566,73 @@ async function foliageAtlas(): Promise<void> {
     return items.join('');
   };
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${C * 4}" height="${C * 2}">
+  /** Thin blades growing from the bottom edge; `tip` draws what sits on top of the tall ones. */
+  const blades = (count: number, colours: readonly string[], tall: number, tip: (x: number, y: number, angle: number) => string) => {
+    let back = '';
+    let front = '';
+    for (let i = 0; i < count; i++) {
+      const lean = between(-1, 1);
+      const high = i < tall;
+      const h = (high ? between(400, 490) : between(190, 400)) * (1 - Math.abs(lean) * 0.26);
+      const x0 = 256 + lean * 70;
+      const x1 = x0 + lean * between(70, 160);
+      const path = `<path d="M${x0.toFixed(1)} 512Q${(x0 + (x1 - x0) * 0.25).toFixed(1)} ${(512 - h * 0.62).toFixed(1)} ${x1.toFixed(1)} ${(512 - h).toFixed(1)}" stroke="${pick(colours)}" stroke-width="${(high ? 4.5 : between(4.5, 8)).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      if (high) front += path + tip(x1, 512 - h, (lean * 34 * Math.PI) / 180);
+      else back += path;
+    }
+    return back + front;
+  };
+
+  // 8: meadow grass with seed heads.
+  const meadow = () =>
+    blades(96, ['#7d8447', '#949a58', '#a9a565', '#697540', '#b8ad72'], 24, (x, y, angle) => {
+      let seeds = '';
+      for (let k = 0; k < 9; k++) {
+        const side = k % 2 ? 1 : -1;
+        const [sx, sy] = [x - Math.sin(angle) * k * 8, y + Math.cos(angle) * k * 8];
+        seeds += `<path transform="translate(${sx.toFixed(1)} ${sy.toFixed(1)}) rotate(${((angle * 180) / Math.PI + side * 32).toFixed(1)})" d="${leafPath(24, 6)}" fill="${pick(['#d2bf86', '#c2ab6d', '#e0d09c'])}"/>`;
+      }
+      return seeds;
+    });
+
+  // 9: lavender.
+  const lavender = () =>
+    blades(120, ['#5f7350', '#728660', '#86966f', '#4e6243'], 52, (x, y, angle) => {
+      let bloom = '';
+      for (let k = 0; k < 15; k++) {
+        const [sx, sy] = [x - Math.sin(angle) * k * 7.4, y + Math.cos(angle) * k * 7.4];
+        const wide = 7 + 5 * Math.sin((Math.PI * (k + 1.5)) / 16);
+        for (const side of [-1, 1]) bloom += `<ellipse cx="${(sx + side * wide * 0.62).toFixed(1)}" cy="${sy.toFixed(1)}" rx="${wide.toFixed(1)}" ry="6.2" fill="${pick(['#6f629b', '#8579b2', '#5b4f88', '#9c92c4'])}"/>`;
+      }
+      return bloom;
+    });
+
+  // 10: bougainvillea, more colour than leaves.
+  const bougainvillea = () => {
+    const leaves = spray({ count: 150, length: [34, 52], ratio: 0.36, colours: ['#26381a', '#38501f', '#4e6a2c', '#6a8440'], radius: 222, vein: '#9db06e' });
+    let bracts = '';
+    for (let i = 0; i < 190; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 208;
+      const [x, y, s] = [256 + Math.cos(a) * r, 256 + Math.sin(a) * r, between(17, 27)];
+      const colour = pick(['#9c3a63', '#b04e78', '#863055', '#c57396', '#a8456d']);
+      const turn = between(0, 120);
+      for (let k = 0; k < 3; k++) bracts += `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(turn + k * 120).toFixed(1)})" d="${leafPath(s, s * 0.62)}" fill="${colour}"/>`;
+    }
+    return leaves + bracts;
+  };
+
+  // 11: dense round leaves for the crowns of street trees.
+  const crown = () => spray({ count: 420, length: [40, 60], ratio: 0.42, colours: ['#22351a', '#2f4a20', '#3f6029', '#547a36', '#749a4c'], radius: 226, vein: '#a8c07c' });
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${C * 4}" height="${C * 3}">
     ${cell(0, 0, pine())}${cell(1, 0, leafy())}${cell(2, 0, shrub())}${cell(3, 0, flower())}
-    ${cell(0, 1, frond())}${cell(1, 1, ear())}${cell(2, 1, strap())}${cell(3, 1, cypress())}</svg>`;
+    ${cell(0, 1, frond())}${cell(1, 1, ear())}${cell(2, 1, strap())}${cell(3, 1, cypress())}
+    ${cell(0, 2, meadow())}${cell(1, 2, lavender())}${cell(2, 2, bougainvillea())}${cell(3, 2, crown())}</svg>`;
   const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
   // Fill transparent texels with the average colour of their cell so mipmaps stay green at the edges.
-  for (let row = 0; row < 2; row++) {
+  for (let row = 0; row < 3; row++) {
     for (let column = 0; column < 4; column++) {
       const sum = [0, 0, 0];
       let weight = 0;

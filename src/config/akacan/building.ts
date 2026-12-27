@@ -115,6 +115,7 @@ export const blockA: BuildingConfig = {
     { from: 2.05, to: 4.35 },
     { from: 8.2, to: 10.9 },
   ],
+  gym: [8, 12],
   pergola: { level: 10, bays: [8, 9] },
   floors: [
     typical(1, 'SSRSASSASR', { loggias: false }),

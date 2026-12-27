@@ -42,7 +42,7 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
   const block = (x0: number, z0: number, x1: number, z1: number, h: number, from = 0, r = 0.05) => {
     const [a, b] = [Math.min(x0, x1), Math.max(x0, x1)];
     const [c, d] = [Math.min(z0, z1), Math.max(z0, z1)];
-    model.roundedBox((a + b) / 2, y + from + (h - from) / 2, (c + d) / 2, b - a, h - from, d - c, r, { corner: 2, skip: FACE.ny });
+    model.roundedBox((a + b) / 2, y + from + (h - from) / 2, (c + d) / 2, b - a - 0.004, h - from, d - c - 0.004, r, { corner: 2, skip: FACE.ny });
   };
 
   const units = unitAreas(building, m, l.config).map(({ id, rects }, slot): PlanUnit => {
@@ -85,8 +85,9 @@ export function buildFloorPlan(building: BuildingConfig, m: Massing, l: Level, d
     const t = 0.05;
 
     // Party walls, each neighbour draws its half.
-    w(0, 0, 0.1, depth);
-    w(width - 0.1, 0, width, depth);
+    // Two millimetres apart, so that their faces never share one plane.
+    w(0.002, 0, 0.1, depth);
+    w(width - 0.1, 0, width - 0.002, depth);
     // Corridor wall with the entrance.
     const entry = Math.min(2.3, width - 1.3);
     w(0.1, 0, entry, 0.12);

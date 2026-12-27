@@ -19,6 +19,11 @@ const { lift, fade, cut, glow } = stage.floors;
 const order = [...massing.levels.map((l) => l.level), ROOF_INDEX];
 const state = Object.fromEntries(order.map((slot) => [slot, { lift: 0, fade: 1, cut: NO_CUT, glow: 0 }])) as Record<number, { lift: number; fade: number; cut: number; glow: number }>;
 
+const ground = { glow: 0 };
+const topLevel = massing.levels[massing.levels.length - 1].level;
+/** How far the other storeys step back while one is marked. */
+const BACK = -0.75;
+
 export const apartment = {
   /** The furnished model can be drawn. */
   ready: false,
@@ -34,6 +39,10 @@ function write(): void {
     cut.value[slot] = s.cut;
     glow.value[slot] = s.glow;
   }
+  // The ground floor and the roof only ever step back. The slot below the roof belongs to
+  // the ceiling of the top storey.
+  glow.value[0] = ground.glow;
+  glow.value[ROOF_INDEX - 1] = state[topLevel].glow;
   const shell = state[tour.level];
   lift.value[SHELL_INDEX] = shell.lift;
   cut.value[SHELL_INDEX] = shell.cut;
@@ -91,24 +100,20 @@ export function reveal(level: number | null, options: { duration?: number; insta
   }
 }
 
-/** Marks a storey while the pointer rests on it. */
+/** Marks a whole storey while the pointer rests on it. */
 export function highlight(level: number | null): void {
+  const duration = reducedMotion() ? 0.01 : 0.36;
+  const onUpdate = () => {
+    write();
+    stage.invalidate();
+  };
   for (const l of massing.levels) {
-    const s = state[l.level];
-    const target = level === null ? 0 : l.level === level ? 1 : -0.45;
-    gsap.to(s, {
-      glow: target,
-      duration: reducedMotion() ? 0.01 : 0.28,
-      ease: 'power2.out',
-      overwrite: 'auto',
-      onUpdate: () => {
-        write();
-        stage.invalidate();
-      },
-    });
+    const glow = level === null ? 0 : l.level === level ? 1 : BACK;
+    gsap.to(state[l.level], { glow, duration, ease: 'power2.out', overwrite: 'auto', onUpdate });
   }
-  const roof = state[ROOF_INDEX];
-  gsap.to(roof, { glow: level === null ? 0 : -0.45, duration: 0.28, overwrite: 'auto' });
+  // The roof opens the storey below it, so it stays as it is when that one is marked.
+  gsap.to(state[ROOF_INDEX], { glow: level === null || level === topLevel ? 0 : BACK, duration, overwrite: 'auto' });
+  gsap.to(ground, { glow: level === null ? 0 : BACK, duration, overwrite: 'auto' });
 }
 
 export function showApartment(shown: boolean): void {

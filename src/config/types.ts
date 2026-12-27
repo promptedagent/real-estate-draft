@@ -94,6 +94,8 @@ export interface BuildingConfig {
   /** Rear bays taken by stairs and lifts. */
   core: readonly [number, number];
   sideOpenings: readonly SideOpening[];
+  /** Ground floor bays of the fitness room, first and last. They get clear glazing. */
+  gym?: readonly [number, number];
   /** Pergola on the terrace of one level. */
   pergola?: { level: number; bays: readonly [number, number] };
   floors: readonly FloorConfig[];
@@ -114,6 +116,8 @@ export interface CameraPreset {
   hidden?: boolean;
   /** The page column stands on the right in this view instead of on the left. */
   textRight?: boolean;
+  /** Where the moon stands in the picture, as shares of the window from the left and from the top. */
+  moon?: readonly [number, number];
 }
 
 /** Camera presets behind the open parts of the page. */

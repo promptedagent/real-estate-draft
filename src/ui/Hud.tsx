@@ -89,6 +89,13 @@ function FloorTip({ touch }: { touch: boolean }) {
     document.addEventListener('pointermove', follow);
     return () => document.removeEventListener('pointermove', follow);
   }, [touch]);
+  // On the page the card belongs to the picture of the building and leaves with the next scroll.
+  useEffect(() => {
+    if (!touch || level === null) return;
+    const close = () => useApp.getState().set({ hoverLevel: null });
+    window.addEventListener('scroll', close, { passive: true, once: true });
+    return () => window.removeEventListener('scroll', close);
+  }, [touch, level]);
   const floor = level === null ? undefined : floorByLevel(level);
   if (level === null || !floor) return touch ? null : <div ref={tip} className="tip" hidden />;
   return (

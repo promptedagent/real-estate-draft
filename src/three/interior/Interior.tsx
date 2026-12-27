@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { use, useEffect, useMemo, useRef } from 'react';
-import { BufferAttribute, Group, Mesh, Texture, Vector3, type BufferGeometry, type Scene, type ShaderMaterial, type Camera, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { Box3, BufferAttribute, Frustum, Group, Matrix4, Mesh, Texture, Vector3, type BufferGeometry, type Scene, type ShaderMaterial, type Camera, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { tour } from '../../config/index.ts';
 import { useApp } from '../../state/store.ts';
 import { interiorAssets, type InteriorAssets } from '../assets.ts';
@@ -18,6 +18,9 @@ import { LAYER, MirrorView, renderSunMap, RoomView } from './reflections.ts';
 
 const PLACE = new Vector3(APARTMENT.x, APARTMENT.y, APARTMENT.z);
 const UP = new Vector3(0, 1, 0);
+const sight = new Frustum();
+const toClip = new Matrix4();
+const bounds = new Box3();
 
 interface Model {
   group: Group;
@@ -213,10 +216,14 @@ export default function Interior() {
     const ratio = gl.getPixelRatio() * (quality === 'high' ? 0.6 : 0.42);
     const [width, height] = [root.size.width * ratio, root.size.height * ratio];
 
-    // Looking glass nearest to the visitor that faces them.
+    // Looking glass in the picture that is nearest to the visitor and faces them.
     let best: MirrorPlane | null = null;
     let near = 7;
+    sight.setFromProjectionMatrix(toClip.multiplyMatrices(root.camera.projectionMatrix, root.camera.matrixWorldInverse));
     for (const m of mirrors) {
+      bounds.min.set(...m.min).add(PLACE);
+      bounds.max.set(...m.max).add(PLACE);
+      if (!sight.intersectsBox(bounds)) continue;
       const p = [0, 1, 2].map((k) => eye.getComponent(k) - PLACE.getComponent(k));
       const front = p[0] * m.normal[0] + p[1] * m.normal[1] + p[2] * m.normal[2] - (m.point[0] * m.normal[0] + m.point[1] * m.normal[1] + m.point[2] * m.normal[2]);
       if (front < 0.02) continue;

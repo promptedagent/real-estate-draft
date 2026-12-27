@@ -11,6 +11,7 @@ import {
 import { FLOOR_SLOTS, type BuildingPart } from '../exterior/buildingGeometry.ts';
 import type { FloorState } from '../stage.ts';
 import { REFLECTION_GLSL } from './atmosphere.ts';
+import { leafMaterial, LEAVES } from './leaves.ts';
 import { patchMaterial, type Patch } from './patch.ts';
 
 const accent = { value: new Color('#c9a26b') };
@@ -60,9 +61,12 @@ if (vWorldP.y > vCut) discard;
 if (vFade < 0.995 && grain(gl_FragCoord.xy) >= vFade) discard;
 `;
 
-/** Pushes other storeys back while one is highlighted. */
+/** Holds the other storeys back while one is highlighted: darker and with less colour. */
 const FLOOR_DIM = /* glsl */ `
-outgoingLight *= 1.0 - 0.34 * clamp(-vGlow, 0.0, 1.0);
+{
+  float back = clamp(-vGlow, 0.0, 1.0);
+  outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), 0.35 * back) * (1.0 - 0.36 * back);
+}
 `;
 
 /** Shows the inside of closed walls as a solid section when a storey is cut open. */
@@ -80,6 +84,13 @@ export const floorMaterial = (floors: FloorState) => (material: MeshStandardMate
     fragmentHead: `${FLOOR_FRAGMENT_HEAD}${extra.fragmentHead ?? ''}`,
     fragmentStart: `${FLOOR_DISCARD}${extra.fragmentStart ?? ''}`,
     light: `${extra.light ?? ''}${FLOOR_DIM}`,
+  });
+
+/** Leaves of balcony plants: the instances are scaled, the height of their storey is not. */
+export const createPotMaterial = (map: Texture, floors: FloorState): MeshStandardMaterial =>
+  floorMaterial(floors)(leafMaterial(map), 'pot', {
+    ...LEAVES,
+    vertexBody: 'transformed.y += uLift[storey] * (1.0 / length(instanceMatrix[1].xyz) - 1.0);\n',
   });
 
 /** Depth material that follows the same storey animation, so shadows stay in step. */
@@ -104,7 +115,7 @@ export function floorDepthMaterial(floors: FloorState, side: Side = FrontSide): 
  */
 const PANE_VERTEX_HEAD = /* glsl */ `
 attribute vec4 aPane;
-varying vec4 vPane;
+flat varying vec4 vPane;
 varying vec2 vAt;
 varying vec3 vIn;
 varying vec3 vPaneN;
@@ -119,7 +130,7 @@ vec3 toPane = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;
 vIn = vec3(dot(toPane, paneT), toPane.y, dot(toPane, paneN));
 `;
 const PANE_FRAGMENT_HEAD = /* glsl */ `
-varying vec4 vPane;
+flat varying vec4 vPane;
 varying vec2 vAt;
 varying vec3 vIn;
 varying vec3 vPaneN;
@@ -129,7 +140,9 @@ float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 const PANE_ALBEDO = /* glsl */ `
 {
   float seed = vPane.z;
-  float kind = vPane.w;
+  // The whole part is the kind of window, the half stands for a lamp that is on at night.
+  float kind = floor(vPane.w + 0.01);
+  float chosen = clamp(vGlow, 0.0, 1.0);
   vec2 size = vPane.xy;
   float r1 = hash1(seed + 1.7);
   float r2 = hash1(seed + 4.1);
@@ -156,8 +169,8 @@ const PANE_ALBEDO = /* glsl */ `
 
   float lampX = size.x * 0.5;
   float pool = exp(-distance(p, vec3(lampX, 2.5, -1.7)) * 0.62);
-  vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.82, 0.60), r2);
-  vec3 lit = surface * lamp * (0.22 + 1.9 * pool);
+  vec3 lamp = mix(vec3(1.0, 0.54, 0.21), vec3(1.0, 0.68, 0.36), r2);
+  vec3 lit = surface * lamp * (0.24 + 2.1 * pool);
 
   // Curtains hang from both sides; most rooms have them drawn, some stand open.
   float drawn = r1 < 0.46 ? 0.5 : (r1 < 0.74 ? 0.24 + 0.2 * r2 : 0.03 + 0.1 * r3);
@@ -182,22 +195,31 @@ const PANE_ALBEDO = /* glsl */ `
   if (kind > 1.5) { cover = 0.0; room *= 0.75; }
 
   vec3 base = mix(room, cloth, cover);
-  float threshold = hash1(seed + 13.1);
-  float occupied = step(threshold, kind > 1.5 ? 0.92 : 0.58);
+  float occupied = step(0.25, vPane.w - kind);
   float switched = occupied * smoothstep(0.35 + 0.5 * r3, 0.45 + 0.5 * r3, uNight);
+  // Every room of the storey under the pointer has its lights on, by day as well.
+  float power = mix(mix(0.9, 1.75, uNight), mix(1.5, 1.9, uNight), chosen);
+  switched = max(switched, chosen * (0.78 + 0.22 * r2));
   vec3 through = mix(lit, cloth * lamp * (0.34 + 0.75 * exp(-abs(vAt.y - 1.75) * 0.8)), cover);
   if (kind > 0.5 && kind < 1.5) {
     base = vec3(0.46, 0.52, 0.52);
-    through = vec3(0.55, 0.42, 0.28);
+    through = vec3(0.55, 0.40, 0.25);
   }
   diffuseColor.rgb = base * mix(1.0, 0.55, uNight);
-  paneGlow = through * switched * 1.35;
+  paneGlow = through * switched * power;
 }
 `;
 
 export interface BuildingTextures {
   deck: Texture | null;
 }
+
+/** Baked per vertex: how open a place is, and how much light it gets from lit windows and lamps. */
+export const SHADE_VERTEX_HEAD = 'attribute float aOpen;\nattribute float aWarm;\nvarying float vOpen;\nvarying float vWarm;\n';
+export const SHADE_VERTEX_BODY = 'vOpen = aOpen;\nvWarm = aWarm;\n';
+export const SHADE_FRAGMENT_HEAD = 'varying float vOpen;\nvarying float vWarm;\n';
+/** Light from the rooms falls on balconies, ceilings and reveals at night. */
+export const LAMP_SPILL = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.30) * vWarm * vWarm * uNight * 8.0;\n';
 
 /** Reflection of the sky and the town; every pane is set a hair off true. */
 const PANE_MIRROR = /* glsl */ `
@@ -216,44 +238,46 @@ export function createBuildingMaterials(textures: BuildingTextures, floors: Floo
   const make = floorMaterial(floors);
   const occlusion = 'vOpen';
   const open: Partial<Patch> = {
-    vertexHead: 'attribute float aOpen;\nvarying float vOpen;\n',
-    vertexBody: 'vOpen = aOpen;\n',
-    fragmentHead: 'varying float vOpen;\n',
+    vertexHead: SHADE_VERTEX_HEAD,
+    vertexBody: SHADE_VERTEX_BODY,
+    fragmentHead: SHADE_FRAGMENT_HEAD,
     occlusion,
   };
-  const highlight = /* glsl */ `
-    float on = clamp(vGlow, 0.0, 1.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, on * 0.85);
-  `;
-  const highlightGlow = /* glsl */ `
-    totalEmissiveRadiance += uAccent * clamp(vGlow, 0.0, 1.0) * mix(0.34, 0.5, uNight);
-  `;
+  /** The storey under the pointer turns bronze: slab edge and frames strongly, walls as a warm wash. */
+  const bronze = (share: number) => `diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, clamp(vGlow, 0.0, 1.0) * ${share.toFixed(2)});`;
+  const bronzeGlow = (day: number, night: number) =>
+    `totalEmissiveRadiance += diffuseColor.rgb * uAccent * clamp(vGlow, 0.0, 1.0) * mix(${day.toFixed(2)}, ${night.toFixed(2)}, uNight);`;
 
   return {
     wall: make(new MeshStandardMaterial({ color: '#f1efeb', roughness: 0.92, side: DoubleSide }), 'wall', {
       ...open,
-      emissive: /* glsl */ `
-        totalEmissiveRadiance += diffuseColor.rgb * uAccent * clamp(vGlow, 0.0, 1.0) * 0.10;
-        // Warm light from balcony lamps, strongest just under each slab.
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.38) * uNight * 0.055;
-      `,
+      albedo: bronze(0.42),
+      emissive: `${LAMP_SPILL}${bronzeGlow(0.42, 0.62)}`,
       light: SECTION,
     }),
     band: make(new MeshStandardMaterial({ color: '#373a42', roughness: 0.58, metalness: 0.08, side: DoubleSide }), 'band', {
       ...open,
-      albedo: highlight,
-      emissive: highlightGlow,
+      albedo: bronze(0.9),
+      emissive: `${LAMP_SPILL}${bronzeGlow(0.7, 0.95)}`,
       light: SECTION,
     }),
     soffit: make(new MeshStandardMaterial({ color: '#6c6d71', roughness: 0.85 }), 'soffit', {
       ...open,
+      // This side of a slab is the ceiling of the balconies below, so it lights up with them.
+      vertexBody: `${SHADE_VERTEX_BODY}vGlow = uGlow[max(storey - 1, 0)];\n`,
       // Paving below throws light up, which the sky alone does not account for.
       occlusion: 'mix(vOpen, 1.0, 0.4)',
       emissive: /* glsl */ `
-        totalEmissiveRadiance += vec3(1.0, 0.66, 0.36) * uNight * 0.05 + diffuseColor.rgb * (1.0 - uNight) * 0.45;
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.80, 0.62) * (1.0 - uNight) * 0.45;
+        ${LAMP_SPILL}
+        totalEmissiveRadiance += uAccent * clamp(vGlow, 0.0, 1.0) * mix(0.30, 0.34, uNight);
       `,
     }),
-    frame: make(new MeshStandardMaterial({ color: '#25272a', roughness: 0.42, metalness: 0.45 }), 'frame', open),
+    frame: make(new MeshStandardMaterial({ color: '#25272a', roughness: 0.42, metalness: 0.45 }), 'frame', {
+      ...open,
+      albedo: bronze(0.7),
+      emissive: bronzeGlow(0.4, 0.5),
+    }),
     pane: make(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, metalness: 0, envMapIntensity: 0.9 }), 'pane', {
       ...open,
       vertexHead: `${open.vertexHead}${PANE_VERTEX_HEAD}`,
@@ -261,7 +285,7 @@ export function createBuildingMaterials(textures: BuildingTextures, floors: Floo
       fragmentHead: `${open.fragmentHead}${REFLECTION_GLSL}${PANE_FRAGMENT_HEAD}`,
       occlusion: 'mix(vOpen, 1.0, 0.35)',
       albedo: PANE_ALBEDO,
-      emissive: 'totalEmissiveRadiance += paneGlow + uAccent * clamp(vGlow, 0.0, 1.0) * 0.10;',
+      emissive: 'totalEmissiveRadiance += paneGlow;',
       light: PANE_MIRROR,
     }),
     glass: make(
@@ -275,15 +299,43 @@ export function createBuildingMaterials(textures: BuildingTextures, floors: Floo
           float fresnel = 0.07 + 0.93 * pow(1.0 - abs(dot(eye, n)), 5.0);
           outgoingLight = mix(outgoingLight, mirrorSky(reflect(eye, n)), fresnel * 0.8);
           diffuseColor.a = mix(diffuseColor.a, 0.72, fresnel);
-          outgoingLight += uAccent * clamp(vGlow, 0.0, 1.0) * 0.25;
+          float on = clamp(vGlow, 0.0, 1.0);
+          outgoingLight = mix(outgoingLight, uAccent * mix(1.15, 0.8, uNight), on * 0.6);
+          diffuseColor.a = mix(diffuseColor.a, 0.42, on);
         `,
       },
     ),
-    deck: make(new MeshStandardMaterial({ color: textures.deck ? '#ffffff' : '#a9a49b', map: textures.deck, roughness: 0.82 }), 'deck', open),
+    clear: make(
+      new MeshStandardMaterial({ color: '#dfe6e4', roughness: 0.1, transparent: true, opacity: 0.05, depthWrite: false, side: DoubleSide, envMapIntensity: 0.4 }),
+      'clear',
+      {
+        fragmentHead: REFLECTION_GLSL,
+        light: /* glsl */ `
+          vec3 eye = normalize(vWorldP - cameraPosition);
+          vec3 n = inverseTransformDirection(normal, viewMatrix);
+          float fresnel = 0.05 + 0.95 * pow(1.0 - abs(dot(eye, n)), 5.0);
+          outgoingLight = mix(outgoingLight, mirrorSky(reflect(eye, n)), fresnel);
+          diffuseColor.a = mix(diffuseColor.a, 0.85, fresnel);
+        `,
+      },
+    ),
+    deck: make(new MeshStandardMaterial({ color: textures.deck ? '#ffffff' : '#a9a49b', map: textures.deck, roughness: 0.82 }), 'deck', {
+      ...open,
+      emissive: `${LAMP_SPILL}${bronzeGlow(0.3, 0.6)}`,
+    }),
     screen: make(
       new MeshStandardMaterial({ color: '#cfe6e4', roughness: 0.45, transparent: true, opacity: 0.6, depthWrite: false }),
       'screen',
+      { light: 'outgoingLight = mix(outgoingLight, uAccent * mix(1.5, 1.1, uNight), clamp(vGlow, 0.0, 1.0) * 0.85);' },
     ),
+    decor: make(new MeshStandardMaterial({ roughness: 0.85 }), 'decor', {
+      ...open,
+      vertexHead: `${SHADE_VERTEX_HEAD}attribute vec3 aTint;\nvarying vec3 vTint;\n`,
+      vertexBody: `${SHADE_VERTEX_BODY}vTint = aTint;\n`,
+      fragmentHead: `${SHADE_FRAGMENT_HEAD}varying vec3 vTint;\n`,
+      albedo: 'diffuseColor.rgb = vTint;',
+      emissive: LAMP_SPILL,
+    }),
     metal: make(new MeshStandardMaterial({ color: '#1e2023', roughness: 0.5, metalness: 0.5 }), 'metal'),
   };
 }

@@ -108,7 +108,7 @@ export function attachPointer(): () => void {
       const level = levelUnder(event.clientX, event.clientY);
       // A first tap on a touch screen marks the floor, a second one opens it.
       if (level === null) s.set({ hoverLevel: null });
-      else if (event.pointerType === 'touch' && s.hoverLevel !== level) s.set({ hoverLevel: level });
+      else if (event.pointerType === 'touch' && window.matchMedia('(pointer: coarse)').matches && s.hoverLevel !== level) s.set({ hoverLevel: level });
       else s.openFloor(level);
     }
   };
@@ -117,7 +117,9 @@ export function attachPointer(): () => void {
     const { view } = useApp.getState();
     if ((view !== 'explore' && view !== 'floor') || !onStage(event.target)) return;
     event.preventDefault();
-    rig.zoom(Math.exp(Math.max(-120, Math.min(120, event.deltaY)) * 0.0012));
+    // Pinching on a touchpad arrives as a wheel with Ctrl and very small steps.
+    const [reach, rate] = event.ctrlKey ? [15, 0.01] : [120, 0.0012];
+    rig.zoom(Math.exp(Math.max(-reach, Math.min(reach, event.deltaY)) * rate));
   };
 
   const key = (event: KeyboardEvent) => {
@@ -133,7 +135,7 @@ export function attachPointer(): () => void {
       '=': () => rig.zoom(0.88),
       '-': () => rig.zoom(1.14),
     };
-    if (!act[event.key]) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !act[event.key]) return;
     event.preventDefault();
     act[event.key]();
   };

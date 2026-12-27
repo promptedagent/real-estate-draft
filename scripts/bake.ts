@@ -17,7 +17,7 @@ import { INTERIOR, INTERIOR_PARTS, type Kit } from '../src/three/interior/kit.ts
 import { ATLAS_SIZE, atlasCoordinates, packAtlas, vertexLayout, vertexParts } from '../src/three/interior/lightmap.ts';
 import { WALLS } from '../src/three/interior/plan.ts';
 import { exteriorModel, SECTIONS } from '../src/three/exterior/model.ts';
-import { sunDirection } from '../src/three/stage.ts';
+import { SUN_COLOUR, SUN_POWER, sunDirection } from '../src/three/stage.ts';
 import type { Chart } from '../src/three/geometry/MeshBuilder.ts';
 import { buildBvh } from './lib/bvh.ts';
 import { exteriorPrint, interiorPrint } from './lib/fingerprint.ts';
@@ -58,7 +58,7 @@ async function crew(job: Job): Promise<{ run: (task: Task) => Promise<void>; sto
   return {
     run: async (task) => {
       const began = performance.now();
-      Atomics.store(counter, 0, 0);
+      Atomics.store(counter, 0, task.pass === 'open' ? task.from : 0);
       const done = all();
       for (const w of workers) w.postMessage(task);
       await done;
@@ -80,7 +80,7 @@ async function note(part: string, print: string): Promise<void> {
 
 /** Strength of the lamps, chosen by eye: intensity, light per metre and brightness. */
 const POWER = { spot: 15, strip: 0.55, globe: 13 } as const;
-const SUN = [2.04 * 0.8, 2.04 * 0.8 * 0.84, 2.04 * 0.8 * 0.66] as const;
+const SUN = SUN_COLOUR.map((c) => ((c * SUN_POWER) / Math.PI) * 0.8);
 
 function lampTable(k: Kit): Float64Array {
   const table = new Float64Array(k.lamps.length * LAMP);
@@ -514,7 +514,7 @@ async function bakeExterior(): Promise<void> {
   const refs: number[] = [];
   const position: number[] = [];
   const normal: number[] = [];
-  for (const { builder, matrix, solid } of model) {
+  for (const { builder, matrix, solid, lit } of model) {
     const e = matrix?.elements;
     const place = (p: readonly number[], w: 0 | 1): number[] =>
       e ? [0, 1, 2].map((k) => e[k] * p[0] + e[4 + k] * p[1] + e[8 + k] * p[2] + e[12 + k] * w) : [...p];
@@ -530,7 +530,7 @@ async function bakeExterior(): Promise<void> {
       for (const i of ids) corners.push(position[i * 3], position[i * 3 + 1], position[i * 3 + 2]);
       // Paving and grass are part of the open surroundings, walls and slabs return less.
       const ground = normal[ids[0] * 3 + 1] > 0.7 && position[ids[0] * 3 + 1] < 0.7;
-      refs.push(ground ? 0.92 : 0.34, 0, 0, 0, 0, 0);
+      refs.push(ground ? 0.92 : 0.34, typeof lit === 'number' ? lit : lit(builder.index[t]), 0, 0, 0, 0);
     }
   }
   const points = position.length / 3;
@@ -550,19 +550,27 @@ async function bakeExterior(): Promise<void> {
     texels: 0,
     points,
     direct: new SharedArrayBuffer(0),
-    gather: new SharedArrayBuffer(points * 8),
+    gather: new SharedArrayBuffer(points * 12),
     glow: new SharedArrayBuffer(0),
     counter: new SharedArrayBuffer(4),
   };
   console.log(`exterior: ${corners.length / 9} triangles, ${points} vertices, ${THREADS} threads`);
   const { run, stop } = await crew(job);
-  await run({ pass: 'open', rays: FAST ? 32 : 160 });
+  const sizes = SECTIONS.map((name) => model.reduce((n, m) => n + (m.section === name ? m.builder.vertexCount : 0), 0));
+  // The gym comes last. Indoors only what is near keeps light away, its lamps are everywhere.
+  const indoors = points - sizes[sizes.length - 1];
+  await run({ pass: 'open', rays: FAST ? 32 : 224, from: 0, to: indoors, reach: 70 });
+  await run({ pass: 'open', rays: FAST ? 32 : 96, from: indoors, to: points, reach: 1.4 });
   stop();
-  const open = new Float32Array(job.gather);
-  const bytes = Buffer.alloc(12 + points);
-  SECTIONS.forEach((name, i) => bytes.writeUInt32LE(model.reduce((n, m) => n + (m.section === name ? m.builder.vertexCount : 0), 0), i * 4));
-  // Points inside walls are never seen; a middle value keeps the edges next to them calm.
-  for (let i = 0; i < points; i++) bytes[12 + i] = Math.round(255 * Math.min(1, open[i * 2 + 1] < 0.35 ? 0.4 : open[i * 2]) ** 0.8);
+  const found = new Float32Array(job.gather);
+  const head = SECTIONS.length * 4;
+  const bytes = Buffer.alloc(head + points * 2);
+  sizes.forEach((size, i) => bytes.writeUInt32LE(size, i * 4));
+  for (let i = 0; i < points; i++) {
+    // Points inside walls are never seen; a middle value keeps the edges next to them calm.
+    bytes[head + i] = Math.round(255 * Math.min(1, found[i * 3 + 1] < 0.35 ? 0.4 : found[i * 3]) ** 0.8);
+    bytes[head + points + i] = Math.round(255 * Math.sqrt(Math.min(1, found[i * 3 + 2])));
+  }
   await mkdir('public/baked', { recursive: true });
   await writeFile('public/baked/exterior.bin', bytes);
   console.log(`  public/baked/exterior.bin ${(bytes.length / 1024).toFixed(0)} kB`);

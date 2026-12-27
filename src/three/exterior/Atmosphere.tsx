@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { atmosphereUniforms, SKY_GLSL } from '../materials/atmosphere.ts';
 import { ORDER } from '../order.ts';
-import { stage, sunDirection } from '../stage.ts';
+import { heading, stage, SUN_COLOUR, SUN_POWER, sunDirection } from '../stage.ts';
 import { useApp } from '../../state/store.ts';
 
 const VERTEX = /* glsl */ `
@@ -42,6 +42,8 @@ float fbm(vec2 p) {
   for (int i = 0; i < CLOUD_OCTAVES; i++) { s += a * noise(p); p = p * 2.13 + 17.7; a *= 0.5; }
   return s;
 }
+/** A little larger than the real one, as the eye remembers it. */
+const float MOON = 0.0165;
 void main() {
   vec3 d = normalize(vDir);
   vec3 color = skyColor(vec3(d.x, max(d.y, 0.0), d.z));
@@ -50,8 +52,12 @@ void main() {
     vec2 q = d.xz / (d.y + 0.16);
     float streak = fbm(vec2(q.x * 0.55 + q.y * 0.25, q.y * 1.7) + 3.0);
     float veil = smoothstep(0.46, 0.86, streak) * smoothstep(0.02, 0.24, d.y) * (1.0 - smoothstep(0.55, 0.95, d.y));
-    vec3 lit = mix(vec3(0.96, 0.95, 0.93), vec3(0.11, 0.095, 0.12), uNight);
-    color = mix(color, lit, veil * mix(0.42, 0.30, uNight));
+    float low = 1.0 - smoothstep(0.05, 0.5, d.y);
+    float side = 0.5 + 0.5 * dot(normalize(d.xz), normalize(uSun.xz));
+    // Sunlight from below the clouds: rose and gold at the rim, mauve where they are dense.
+    vec3 warm = mix(vec3(1.06, 0.80, 0.70), vec3(1.34, 0.92, 0.58), side) * mix(1.0, 0.92, low);
+    vec3 lit = mix(mix(warm, vec3(0.70, 0.62, 0.68), smoothstep(0.62, 0.92, streak) * 0.65), vec3(0.055, 0.075, 0.125) + 0.5 * color, uNight);
+    color = mix(color, lit, veil * mix(0.62, 0.42, uNight));
   }
   #endif
   if (uNight > 0.3 && d.y > 0.05) {
@@ -60,7 +66,20 @@ void main() {
     float r = hash(cell);
     vec2 offset = fract(g) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5) * 0.7;
     float star = step(0.985, r) * smoothstep(0.09, 0.0, length(offset));
-    color += vec3(0.75, 0.80, 0.95) * star * smoothstep(0.3, 1.0, uNight) * smoothstep(0.08, 0.5, d.y) * 0.55;
+    color += vec3(0.72, 0.82, 1.0) * star * smoothstep(0.3, 1.0, uNight) * smoothstep(0.08, 0.5, d.y) * 0.6;
+  }
+  if (uNight > 0.02 && dot(d, uMoon) > 0.99) {
+    vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), uMoon));
+    vec2 at = vec2(dot(d, across), dot(d, cross(uMoon, across))) / MOON;
+    float r = length(at);
+    float soft = max(fwidth(r), 0.004);
+    float disc = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, r);
+    vec3 face = vec3(at, sqrt(max(0.0, 1.0 - r * r)));
+    float seas = smoothstep(0.42, 0.66, noise(at * 1.7 + 4.3) * 0.65 + noise(at * 4.1 + 9.1) * 0.35);
+    float grain = noise(at * 13.0) * 0.6 + noise(at * 29.0) * 0.4;
+    vec3 stone = mix(vec3(1.02, 1.0, 0.95), vec3(0.60, 0.65, 0.73), seas * 0.72) * (0.86 + 0.24 * grain);
+    float shine = smoothstep(-0.12, 0.42, dot(face, normalize(vec3(0.52, 0.22, 0.60))));
+    color = mix(color, color * 0.6 + stone * shine * 1.75, disc * smoothstep(0.1, 0.8, uNight));
   }
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
@@ -74,16 +93,18 @@ ${SKY_GLSL}
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
-  vec3 ground = mix(vec3(0.36, 0.33, 0.28), vec3(0.018, 0.017, 0.022), uNight);
+  vec3 ground = mix(vec3(0.42, 0.33, 0.25), vec3(0.012, 0.017, 0.028), uNight);
   vec3 color = mix(ground, skyColor(vec3(d.x, max(d.y, 0.0), d.z)), smoothstep(-0.04, 0.03, d.y));
   // Light in the shade is mixed from many bounces and never as blue as the sky itself.
-  color = mix(color, vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.02, 1.0, 0.98), mix(0.55, 0.25, uNight));
+  color = mix(color, vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.02, 1.0, 0.98), mix(0.35, 0.10, uNight));
   gl_FragColor = vec4(color, 1.0);
 }
 `;
 
-const DAY_SUN = new Color('#ffecd4');
-const MOON = new Color('#8fa6d8');
+const SUNLIGHT = new Color(...SUN_COLOUR);
+const MOONLIGHT = new Color('#8fb0f2');
+/** Moonlight fills the front softly and leaves the pool side darker. */
+const MOON_FROM = heading(-38, 40);
 
 export function Atmosphere() {
   const { gl, scene } = useThree();
@@ -137,6 +158,8 @@ export function Atmosphere() {
     const size = quality === 'high' ? 3072 : quality === 'medium' ? 2048 : 1024;
     const { shadow } = sun.current;
     shadow.mapSize.set(size, size);
+    // Coarse shadow pixels need more distance from the walls that cast them.
+    shadow.normalBias = size > 1024 ? 0.045 : 0.13;
     shadow.map?.dispose();
     shadow.map = null;
     stage.shadowsDirty = true;
@@ -154,10 +177,10 @@ export function Atmosphere() {
       state.target = next;
       state.night = night;
     }
-    scene.environmentIntensity = 0.78 + night * 0.62;
+    scene.environmentIntensity = 0.8 + night * 0.9;
     if (sun.current && moon.current) {
-      sun.current.intensity = 6.4 * Math.pow(Math.max(0, 1 - night * 1.25), 1.6);
-      moon.current.intensity = 0.34 * Math.max(0, night * 1.6 - 0.6);
+      sun.current.intensity = SUN_POWER * Math.pow(Math.max(0, 1 - night * 1.25), 1.6);
+      moon.current.intensity = 0.85 * Math.max(0, night * 1.6 - 0.6);
     }
     if (stage.shadowsDirty) {
       gl.shadowMap.needsUpdate = true;
@@ -183,7 +206,7 @@ export function Atmosphere() {
       <primitive object={dome} />
       <directionalLight
         ref={sun}
-        color={DAY_SUN}
+        color={SUNLIGHT}
         position={place(sunDirection, 130)}
         target-position={target}
         castShadow
@@ -197,7 +220,7 @@ export function Atmosphere() {
         shadow-camera-near={20}
         shadow-camera-far={260}
       />
-      <directionalLight ref={moon} color={MOON} position={place(new Vector3(-0.5, 0.62, 0.6), 100)} target-position={target} intensity={0} />
+      <directionalLight ref={moon} color={MOONLIGHT} position={place(MOON_FROM, 100)} target-position={target} intensity={0} />
     </>
   );
 }

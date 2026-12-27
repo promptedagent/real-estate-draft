@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { CatmullRomCurve3, PerspectiveCamera, Vector3 } from 'three';
+import { rayBox } from '../exterior/massing.ts';
 import { stage } from '../stage.ts';
 import {
   angleBetween,
@@ -47,6 +48,10 @@ class Rig {
   private flight: gsap.core.Timeline | null = null;
   private readonly eye = new Vector3();
   private readonly look = new Vector3();
+  /** Where the last move ended, before the visitor turned the view. */
+  private base: Orbit = { ...this.pose };
+  /** What is left of a visitor's own line of sight after the camera has left their place. */
+  private glance = { yaw: 0, pitch: 0, share: 0 };
 
   get flying(): boolean {
     return this.flight !== null;
@@ -68,22 +73,46 @@ class Rig {
     if (this.mode !== 'orbit' || this.flight) return;
     const next = { ...this.goal };
     for (const key of ORBIT_KEYS) next[key] += change[key] ?? 0;
-    this.goal = limitOrbit(next, this.limits);
-    stage.invalidate();
+    this.head(next);
   }
 
   zoom(factor: number): void {
     if (this.mode !== 'orbit' || this.flight) return;
-    this.goal = limitOrbit({ ...this.goal, distance: this.goal.distance * factor }, this.limits);
+    this.head({ ...this.goal, distance: this.goal.distance * factor });
+  }
+
+  /** Takes over a new goal. Around a place beside the building the turn ends before the walls hide it. */
+  private head(next: Orbit): void {
+    const goal = limitOrbit(next, this.limits);
+    const [x, y, z] = orbitPosition(goal);
+    const hidden = rayBox({ x, y, z }, { x: goal.x - x, y: goal.y - y, z: goal.z - z }, this.solid.slice(0, 3), this.solid.slice(3)) < 1;
+    if (hidden && !this.around(goal)) return;
+    this.goal = goal;
     stage.invalidate();
   }
 
   cut(to: Orbit): void {
     this.stop();
+    this.glance.share = 0;
     this.mode = 'orbit';
-    this.pose = { ...to };
-    this.goal = { ...to };
+    this.pose = limitOrbit(to, { ...this.limits, distance: [2, 400], elevation: [-1.4, 1.5] });
+    this.goal = { ...this.pose };
+    this.base = { ...this.pose };
     stage.invalidate();
+  }
+
+  /** Frames the same view for another window and keeps what the visitor has turned and zoomed. */
+  refit(to: Orbit): void {
+    const { goal, base } = this;
+    this.cut(to);
+    const plain = this.base;
+    this.cut({
+      ...to,
+      azimuth: to.azimuth + goal.azimuth - base.azimuth,
+      elevation: to.elevation + goal.elevation - base.elevation,
+      distance: (to.distance * goal.distance) / base.distance,
+    });
+    this.base = plain;
   }
 
   stop(): void {
@@ -115,6 +144,7 @@ class Rig {
     this.mode = 'orbit';
     this.begin(() => {
       this.goal = { ...this.pose };
+      this.base = { ...this.pose };
       done?.();
     }).to(progress, {
       t: 1,
@@ -125,7 +155,7 @@ class Rig {
         this.pose.distance *= 1 + 0.16 * swing * Math.sin(Math.PI * progress.t);
         this.pose = limitOrbit(this.pose, { ...this.limits, distance: [2, 400], elevation: [-1.4, 1.5] });
       },
-    });
+    }).to(this.glance, { share: 0, duration: reducedMotion() ? 0.01 : duration * 0.6, ease: 'sine.inOut' }, 0);
   }
 
   /** Describes the present camera position as an orbit around the target of `to`. */
@@ -137,6 +167,8 @@ class Rig {
     const dz = eye.z - to.z;
     const distance = Math.max(0.5, Math.hypot(dx, dy, dz));
     this.pose = { x: to.x, y: to.y, z: to.z, distance, azimuth: Math.atan2(dx, dz), elevation: Math.asin(dy / distance), fov: this.camera.fov };
+    const ahead = this.camera.getWorldDirection(new Vector3());
+    this.glance = { yaw: angleBetween(this.pose.azimuth, Math.atan2(-ahead.x, -ahead.z)), pitch: Math.asin(ahead.y) + this.pose.elevation, share: 1 };
   }
 
   /**
@@ -153,6 +185,10 @@ class Rig {
     const path = new CatmullRomCurve3([start, ...points, finish], false, 'centripetal');
     const gaze = new CatmullRomCurve3([startLook, ...looks, finish.clone().addScaledVector(facing, 4)], false, 'centripetal');
     const fov = this.camera.fov;
+    // The next frame can be drawn before the flight has taken its first step.
+    this.eye.copy(start);
+    this.look.copy(startLook);
+    this.walker.fov = fov;
     const progress = { t: from };
     this.mode = 'path';
     this.begin(() => {
@@ -190,16 +226,18 @@ class Rig {
 
     if (this.mode === 'orbit') {
       if (!this.flight) {
+        const goal = this.clear(this.goal);
         for (const key of ORBIT_KEYS) {
-          const next = approach(this.pose[key], this.goal[key], 7.5, step);
-          if (Math.abs(next - this.goal[key]) > (key === 'azimuth' || key === 'elevation' ? 2e-5 : 2e-3)) busy = true;
+          const next = approach(this.pose[key], goal[key], 7.5, step);
+          if (Math.abs(next - goal[key]) > (key === 'azimuth' || key === 'elevation' ? 2e-5 : 2e-3)) busy = true;
           this.pose[key] = next;
         }
+        this.pose = this.clear(this.pose);
       }
       const [x, y, z] = orbitPosition(this.pose);
       camera.position.set(x, y, z);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(this.pose.x, this.pose.y, this.pose.z);
+      const { yaw, pitch, share } = this.glance;
+      camera.rotation.set(pitch * share - this.pose.elevation, this.pose.azimuth + yaw * share, 0, 'YXZ');
       this.lens(camera, this.pose.fov, this.nearPlane(x, y, z));
     } else if (this.mode === 'path') {
       camera.position.copy(this.eye);
@@ -228,6 +266,25 @@ class Rig {
 
   /** The block that the camera must never clip into, as [x0, y0, z0, x1, y1, z1]. */
   solid: readonly [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
+
+  /** The view turns around the building itself, not around a place beside it. */
+  private around({ x, z }: Orbit): boolean {
+    const [x0, , z0, x1, , z1] = this.solid;
+    return x > x0 && x < x1 && z > z0 && z < z1;
+  }
+
+  /** Steps back where a close view around the building would end up inside it. */
+  private clear(o: Orbit): Orbit {
+    // An opened floor is only seen from above, and the storeys in the way are gone.
+    if (this.limits.elevation[0] > 0 || !this.around(o)) return o;
+    const [x0, , z0, x1, y1, z1] = this.solid;
+    const sa = Math.sin(o.azimuth);
+    const ca = Math.cos(o.azimuth);
+    const beside = (sa * ((sa > 0 ? x1 : x0) - o.x) + ca * ((ca > 0 ? z1 : z0) - o.z)) / Math.cos(o.elevation);
+    const above = o.elevation > 0 ? (y1 - o.y) / Math.sin(o.elevation) : Infinity;
+    const least = Math.min(beside, above) + 2;
+    return least > o.distance ? limitOrbit({ ...o, distance: least }, this.limits) : o;
+  }
 
   /** Close to the building the near plane moves in, far away depth precision matters more. */
   private nearPlane(x: number, y: number, z: number): number {

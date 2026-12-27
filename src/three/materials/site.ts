@@ -1,7 +1,9 @@
-import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector4, type Material, type Texture } from 'three';
+import { AdditiveBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, Vector4, type Material, type Texture } from 'three';
 import type { SitePart } from '../exterior/siteGeometry.ts';
 import { stage } from '../stage.ts';
 import { REFLECTION_GLSL } from './atmosphere.ts';
+import { LAMP_SPILL, SHADE_FRAGMENT_HEAD, SHADE_VERTEX_BODY, SHADE_VERTEX_HEAD } from './building.ts';
+import { leafMaterial, LEAVES } from './leaves.ts';
 import { patchMaterial, type Patch } from './patch.ts';
 
 export interface SiteTextures {
@@ -51,15 +53,41 @@ float inTheWay(vec3 root) {
 
 const time = { uTime: stage.time };
 
+/** Soft pools of light around knee-high lamps. */
+export const createGlimMaterial = (): ShaderMaterial =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    uniforms: { uNight: stage.night },
+    vertexShader: /* glsl */ `
+      varying vec2 vAcross;
+      void main() {
+        vAcross = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uNight;
+      varying vec2 vAcross;
+      void main() {
+        float near = max(0.0, 1.0 - length(vAcross));
+        gl_FragColor = vec4(vec3(1.0, 0.63, 0.30) * near * near * (0.10 + 0.55 * near * near) * uNight, 1.0);
+      }`,
+  });
+
 export function createSiteMaterials(textures: SiteTextures, lamps: readonly (readonly [number, number, number, number])[]) {
   const uniforms = { uLamps: { value: lamps.map((l) => new Vector4(...l)) } };
   const lampHead = lampGlsl(lamps.length);
   const lit = /* glsl */ `
     if (uNight > 0.01) totalEmissiveRadiance += diffuseColor.rgb * lampLight(vWorldP, inverseTransformDirection(normal, viewMatrix)) * uNight;
+    ${LAMP_SPILL}
   `;
   const open: Partial<Patch> = {
-    vertexHead: 'attribute float aOpen;\nvarying float vOpen;\n',
-    vertexBody: 'vOpen = aOpen;\n',
+    vertexHead: SHADE_VERTEX_HEAD,
+    vertexBody: SHADE_VERTEX_BODY,
     occlusion: 'vOpen',
   };
   const surface = (key: string, map: Texture, options: { color?: string; roughness?: number } = {}) =>
@@ -67,7 +95,7 @@ export function createSiteMaterials(textures: SiteTextures, lamps: readonly (rea
       key: `site-${key}`,
       ...open,
       uniforms,
-      fragmentHead: `varying float vOpen;\n${lampHead}`,
+      fragmentHead: `${SHADE_FRAGMENT_HEAD}${lampHead}`,
       emissive: lit,
     });
 
@@ -77,7 +105,7 @@ export function createSiteMaterials(textures: SiteTextures, lamps: readonly (rea
       uniforms,
       vertexHead: `${open.vertexHead}attribute vec3 aTint;\nattribute vec2 aSurface;\nvarying vec3 vTint;\nvarying vec2 vSurface;\n`,
       vertexBody: `${open.vertexBody}vTint = aTint;\nvSurface = aSurface;\n`,
-      fragmentHead: `varying float vOpen;\nvarying vec3 vTint;\nvarying vec2 vSurface;\n${lampHead}`,
+      fragmentHead: `${SHADE_FRAGMENT_HEAD}varying vec3 vTint;\nvarying vec2 vSurface;\n${lampHead}`,
       albedo: 'diffuseColor.rgb = vTint;',
       surface: 'roughnessFactor = vSurface.x;\nmetalnessFactor = vSurface.y;',
       emissive: `${lit}\ntotalEmissiveRadiance += vec3(1.0, 0.86, 0.66) * step(0.9, vSurface.y) * uNight * 0.55;`,
@@ -118,20 +146,7 @@ export function createSiteMaterials(textures: SiteTextures, lamps: readonly (rea
   };
   const lampMaterial = parts.lamp as MeshBasicMaterial;
 
-  const leaves = (extra: Partial<Patch> & { key: string }) => patchMaterial(
-    new MeshStandardMaterial({ map: textures.foliage, alphaTest: 0.42, side: DoubleSide, vertexColors: true, roughness: 0.78 }),
-    {
-      ...extra,
-      // Cards are lit by the shape of the whole plant, not by which side faces the camera.
-      normal: 'normal = normalize(vNormal);',
-      emissive: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.40) * uNight * 0.10 * smoothstep(7.0, 0.0, vWorldP.y);',
-      light: /* glsl */ `
-        // A little sunlight passes through the leaves.
-        float through = pow(max(dot(normalize(vWorldP - cameraPosition), uSun), 0.0), 2.0) * (1.0 - uNight);
-        outgoingLight += diffuseColor.rgb * vec3(0.9, 0.95, 0.35) * through * 0.35;
-      `,
-    },
-  );
+  const leaves = (extra: Partial<Patch> & { key: string }) => patchMaterial(leafMaterial(textures.foliage), { ...LEAVES, ...extra });
   const foliage = leaves({ key: 'foliage' });
   const countryFoliage = leaves({
     key: 'country-foliage',

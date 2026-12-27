@@ -1,19 +1,19 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { project, tour } from '../config/index.ts';
+import { mainBuilding, project, tour } from '../config/index.ts';
 import { useApp, type AppState } from '../state/store.ts';
 import { approach, clamp } from './camera/orbit.ts';
-import { BUILDING_BOX, floorOrbit, insetsFor, presetOrbit } from './camera/framing.ts';
+import { BUILDING_BOX, floorOrbit, insetsFor, presetById, presetOrbit, through } from './camera/framing.ts';
 import { reducedMotion, rig } from './camera/rig.ts';
-import { planState } from './exterior/FloorPlan.tsx';
 import { NEIGHBOUR } from './exterior/buildingGeometry.ts';
+import { anchorOf, rayBox, unitAreas } from './exterior/massing.ts';
 import { goToRoom, rest, updateWalk } from './interior/controls.ts';
 import { APARTMENT, ENTRY, standAt, walkFov } from './interior/place.ts';
 import { roomAt } from './interior/plan.ts';
 import { labels } from './labels.ts';
-import { highlight, reveal, showApartment } from './reveal.ts';
-import { stage } from './stage.ts';
+import { apartment, highlight, levelOf, massing, reveal, showApartment } from './reveal.ts';
+import { heading, stage } from './stage.ts';
 
 /** Turns changes of the application state into camera moves and building animation. */
 
@@ -34,6 +34,9 @@ const settle = () => {
   if (stale) fit(true);
 };
 
+/** How near and how far a visitor may go from a view. */
+const roam = (distance: number) => ({ distance: [Math.min(24, distance), Math.max(132, distance * 1.15)] as const });
+
 /** Frames the current view again for the present size of the window. */
 function fit(soft = false): void {
   stale = false;
@@ -44,16 +47,16 @@ function fit(soft = false): void {
     const insets = insetsFor(s.view, rig.size, { scene: s.scene });
     const orbit = presetOrbit(s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
     rig.setInsets(insets, !soft);
-    rig.setLimits({ distance: [24, Math.max(132, orbit.distance * 1.15)] });
+    rig.setLimits(roam(orbit.distance));
     if (soft) rig.orbitTo(orbit, 0.7);
-    else if (s.introDone) rig.cut(orbit);
+    else if (s.introDone) rig.refit(orbit);
   }
   stage.invalidate();
 }
 
 /** The camera stands or flies between the walls of the apartment, not in front of the loggia. */
 function indoors(): boolean {
-  if (rig.mode !== 'path') return rig.mode === 'walk';
+  if (rig.mode === 'walk') return true;
   const { x, y, z } = rig.camera!.position;
   return y < APARTMENT.y + 3 && roomAt(x - APARTMENT.x, z - APARTMENT.z) !== null;
 }
@@ -70,7 +73,7 @@ function openScene(s: AppState): void {
     if (!rig.flying) settle();
   };
   rig.setInsets(insets, true);
-  rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
+  rig.setLimits(roam(target.distance));
   if (s.skipIntro || reducedMotion()) {
     rig.cut(target);
     done();
@@ -86,14 +89,17 @@ function toBuilding(s: AppState, from: AppState['view']): void {
   const insets = insetsFor(view, rig.size, { scene: s.scene });
   const target = presetOrbit(view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id), rig.size, insets);
   rig.setInsets(insets);
-  rig.setLimits({ distance: [24, Math.max(132, target.distance * 1.15)] });
+  rig.setLimits(roam(target.distance));
   window.clearTimeout(timer);
+  highlight(s.hoverLevel);
   depart();
-  if (from === 'tour' && indoors()) {
+  if (indoors()) {
     // The ceiling opens, the camera backs out over the cut walls, the floors settle again.
+    // A camera already on its way out does not have to wait for the ceiling.
+    const wait = rig.mode === 'orbit' ? 0 : 520;
     rig.stop();
     reveal(tour.level, { duration: 0.7 });
-    later(520, () => {
+    later(wait, () => {
       rig.orbitTo(target, 3, arrive, 'power2.inOut');
       later(1300, () => {
         reveal(null, { duration: 1.2 });
@@ -103,22 +109,34 @@ function toBuilding(s: AppState, from: AppState['view']): void {
     return;
   }
   reveal(null);
-  if (from === 'floor' || from === 'tour') later(1200, () => showApartment(false));
+  if (apartment.shown) later(1200, () => showApartment(false));
   rig.orbitTo(target, from === 'floor' ? 1.7 : 1.9, arrive);
 }
+
+/** Centre of the chosen home. The drawn plan can still be the one of another storey. */
+const anchorFor = (level: number, unit: string | null) => {
+  const area = unitAreas(mainBuilding, massing, levelOf(level).config).find((u) => u.id === unit);
+  return area && anchorOf(area.rects);
+};
 
 function toFloor(s: AppState, instant = false): void {
   const level = s.level!;
   const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-  const anchor = planState.level === level ? planState.plan?.units.find((u) => u.id === s.unit)?.anchor : undefined;
+  const anchor = anchorFor(level, s.unit);
   rig.setInsets(insets);
   rig.setLimits({ elevation: [0.3, 1.35], distance: [14, 150] });
   window.clearTimeout(timer);
   showApartment(level === tour.level);
   highlight(null);
-  reveal(level, { instant });
+  // From inside the apartment the ceiling has to open before the camera can rise.
+  const inside = !instant && level === tour.level && rig.mode !== 'orbit' && indoors();
+  reveal(level, { instant, duration: inside ? 0.7 : undefined });
   depart();
-  rig.orbitTo(floorOrbit(level, rig.size, insets, anchor), instant ? 0.01 : 1.7, arrive);
+  const fly = () => rig.orbitTo(floorOrbit(level, rig.size, insets, anchor), instant ? 0.01 : 1.7, arrive);
+  if (inside) {
+    rig.stop();
+    later(520, fly);
+  } else fly();
 }
 
 function toTour(s: AppState): void {
@@ -127,10 +145,17 @@ function toTour(s: AppState): void {
   highlight(null);
   const aspect = rig.size.width / rig.size.height;
   rig.setInsets(insetsFor('tour', rig.size));
-  if (!s.apartmentReady) {
-    // Wait in front of the loggia until the rooms are loaded.
+  // From behind, the straight way in would lead through the building: swing round to the street first.
+  const eye = rig.camera!.position;
+  const wall = rayBox(eye, ENTRY.points[0].clone().sub(eye), BUILDING_BOX.min, BUILDING_BOX.max);
+  if (!s.apartmentReady || (wall > 0 && wall < 1)) {
+    // The same place in front of the loggia serves for waiting until the rooms are loaded.
     reveal(null);
-    rig.orbitTo({ azimuth: 0.55, elevation: 0.16, distance: 42, x: 21, y: 11.5, z: -2, fov: 38 }, 2.4);
+    rig.orbitTo({ azimuth: 0.55, elevation: 0.16, distance: 42, x: 21, y: 11.5, z: -2, fov: 38 }, 2.4, () => {
+      rig.update(0); // The flight ends before the next frame moves the camera.
+      const now = useApp.getState();
+      if (now.view === 'tour' && now.apartmentReady) toTour(now);
+    });
     return;
   }
   showApartment(true);
@@ -163,7 +188,7 @@ function react(s: AppState, p: AppState): void {
     if (s.view !== 'home' || s.scene !== openingScene) enter(s, 'home');
     return;
   }
-  if (s.night !== p.night) stage.invalidate();
+  if (s.night !== p.night || s.hoverUnit !== p.hoverUnit) stage.invalidate();
   if (s.view !== p.view) {
     if (p.view === 'tour') {
       rest();
@@ -178,7 +203,7 @@ function react(s: AppState, p: AppState): void {
     else if (s.apartmentReady !== p.apartmentReady) showApartment(s.level === tour.level);
     else if (s.unit !== p.unit) {
       const insets = insetsFor('floor', rig.size, { unit: s.unit !== null });
-      const anchor = planState.plan?.units.find((u) => u.id === s.unit)?.anchor;
+      const anchor = anchorFor(s.level!, s.unit);
       rig.setInsets(insets);
       rig.orbitTo(floorOrbit(s.level!, rig.size, insets, anchor), 1.1, arrive);
     }
@@ -190,6 +215,21 @@ function react(s: AppState, p: AppState): void {
 }
 
 const point = new Vector3();
+const MOON_INDOORS = heading(14, 11);
+let moonGoal = stage.moon.value.clone();
+
+/** Every view has its own place for the moon, beside the building instead of behind it. */
+function placeMoon(s: AppState): void {
+  if (s.view === 'floor') return;
+  const id = s.view === 'home' ? s.scene : (s.preset ?? project.cameras[0].id);
+  const { moon } = presetById(id);
+  if (s.view === 'tour') moonGoal = MOON_INDOORS;
+  else if (moon) {
+    const insets = insetsFor(s.view, rig.size, { scene: s.scene });
+    moonGoal = through(presetOrbit(id, rig.size, insets), rig.size, insets, moon);
+    moonGoal.setY(Math.max(moonGoal.y, 0.05)).normalize();
+  }
+}
 
 export function Director() {
   const camera = useThree((state) => state.camera);
@@ -207,9 +247,17 @@ export function Director() {
     rig.size = { width: size.width, height: size.height };
     if (rig.flying) stale = true;
     else fit();
+    placeMoon(useApp.getState());
   }, [size]);
 
-  useEffect(() => useApp.subscribe(react), []);
+  useEffect(
+    () =>
+      useApp.subscribe((s, p) => {
+        react(s, p);
+        if (s.view !== p.view || s.scene !== p.scene || s.presetRun !== p.presetRun) placeMoon(s);
+      }),
+    [],
+  );
 
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.05);
@@ -223,6 +271,16 @@ export function Director() {
       const next = clamp(night + Math.sign(goal - night) * step * 0.85, 0, 1);
       stage.night.value = Math.abs(next - goal) < 0.001 ? goal : next;
       busy = true;
+    }
+
+    const moon = stage.moon.value;
+    if (moon.distanceToSquared(moonGoal) > 1e-7) {
+      // Nobody sees it by day; at night it glides along with the camera.
+      if (stage.night.value < 0.02) moon.copy(moonGoal);
+      else {
+        moon.lerp(moonGoal, 1 - Math.exp(-2.4 * step)).normalize();
+        busy = true;
+      }
     }
 
     // Trees step aside for the view from outside, but belong to the view from the rooms.

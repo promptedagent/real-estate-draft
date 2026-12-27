@@ -10,10 +10,12 @@ export function Intro() {
   const ready = useApp((s) => s.ready);
   const progress = useApp((s) => s.progress);
   const skipped = useApp((s) => s.skipIntro);
-  const open = ready || skipped;
+  const home = useApp((s) => s.view === 'home');
+  // Behind a link into the model there is no page to show in the meantime.
+  const open = ready || (skipped && home);
   const [gone, setGone] = useState(false);
   useEffect(() => {
-    if (!open) return;
+    if (!open) return setGone(false);
     const timer = window.setTimeout(() => setGone(true), 1100);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -27,9 +29,11 @@ export function Intro() {
           <i style={{ transform: `scaleX(${progress})` }} />
         </span>
       </div>
-      <button type="button" className="link intro__skip" onClick={() => useApp.getState().set({ skipIntro: true })}>
-        {t.intro.skip}
-      </button>
+      {home && (
+        <button type="button" className="link intro__skip" onClick={() => useApp.getState().set({ skipIntro: true })}>
+          {t.intro.skip}
+        </button>
+      )}
     </div>
   );
 }

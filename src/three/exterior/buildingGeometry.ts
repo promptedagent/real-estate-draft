@@ -1,11 +1,12 @@
 import type { BuildingConfig, Opening, OpeningSpec } from '../../config/types.ts';
 import { FACE, Frame, MeshBuilder, random } from '../geometry/MeshBuilder.ts';
+import { furnishBalconies, type Pot } from './balconies.ts';
 import { computeMassing, SLAB_ABOVE, SLAB_BELOW, type Level, type Massing } from './massing.ts';
 
 // Generates a whole block from its configuration. Every vertex carries the index of the
 // storey it belongs to, so shaders can lift, dissolve, cut and highlight single floors.
 
-export const BUILDING_PARTS = ['wall', 'band', 'soffit', 'frame', 'pane', 'glass', 'deck', 'screen', 'metal'] as const;
+export const BUILDING_PARTS = ['wall', 'band', 'soffit', 'frame', 'pane', 'glass', 'clear', 'deck', 'screen', 'metal', 'decor'] as const;
 export type BuildingPart = (typeof BUILDING_PARTS)[number];
 
 /** Storey indices beyond the residential levels. */
@@ -17,8 +18,12 @@ export const FLOOR_SLOTS = 16;
 /** Where the second block stands in the site plan. */
 export const NEIGHBOUR = { x: 88, z: -34, turn: -0.2 } as const;
 
-/** Pane kinds understood by the window shader. */
+/** Pane kinds understood by the window shader. A half is added where a lamp is on at night. */
 const PANE = { room: 0, frosted: 1, shop: 2 } as const;
+/** Clear glass in front of rooms that are really there. */
+const CLEAR = -1;
+/** Share of windows that are lit at night. */
+const LIT = [0.6, 0.6, 0.94] as const;
 
 const WALL = 0.25;
 const HEAD = 2.3;
@@ -26,6 +31,8 @@ const HEAD = 2.3;
 export interface BuildingGeometry {
   massing: Massing;
   parts: Record<BuildingPart, MeshBuilder>;
+  /** Plants on balconies and terraces. */
+  pots: Pot[];
 }
 
 export interface BuildingOptions {
@@ -48,9 +55,11 @@ class Kit {
   readonly frame = new Frame();
   readonly parts: Record<BuildingPart, MeshBuilder>;
   private readonly rand: () => number;
+  private readonly lamps: () => number;
 
   constructor(seed: number) {
     this.rand = random(seed);
+    this.lamps = random(seed + 77);
     const base = { frame: this.frame, attributes: { aFloor: 1 } };
     const make = (uvScale = 1) => new MeshBuilder({ ...base, uvScale });
     this.parts = {
@@ -60,9 +69,11 @@ class Kit {
       frame: make(),
       pane: new MeshBuilder({ frame: this.frame, attributes: { aFloor: 1, aPane: 4 } }),
       glass: make(),
+      clear: make(),
       deck: make(1 / 2.4),
       screen: make(),
       metal: make(),
+      decor: new MeshBuilder({ frame: this.frame, attributes: { aFloor: 1, aTint: 3 } }),
     };
   }
 
@@ -77,8 +88,12 @@ class Kit {
 
   /** Glass with a random room behind it. The outer face looks towards +z. */
   pane(x0: number, y0: number, x1: number, y1: number, z: number, kind: number): void {
+    if (kind === CLEAR) {
+      this.parts.clear.rect([x0, y0, z], [x1 - x0, 0, 0], [0, y1 - y0, 0]);
+      return;
+    }
     const b = this.parts.pane;
-    b.set('aPane', x1 - x0, y1 - y0, this.rand(), kind);
+    b.set('aPane', x1 - x0, y1 - y0, this.rand(), kind + (this.lamps() < LIT[kind] ? 0.5 : 0));
     b.rect([x0, y0, z], [x1 - x0, 0, 0], [0, y1 - y0, 0], { uv: [0, 0, x1 - x0, y1 - y0] });
   }
 
@@ -251,7 +266,7 @@ function groundFloor(kit: Kit, building: BuildingConfig, m: Massing): void {
   const x0 = m.edges[0];
   const x1 = m.edges[bays];
 
-  const run = (entrance: number) => {
+  const run = (entrance: number, gym?: readonly [number, number]) => {
     for (let i = 0; i <= bays; i++) {
       const x = m.edges[i] - x0;
       const a = i === 0 ? 0 : x - 0.28;
@@ -270,6 +285,9 @@ function groundFloor(kit: Kit, building: BuildingConfig, m: Massing): void {
         kit.window(a + 0.12, 0.02, b - 0.12, height - 0.42, -1.85, 3, PANE.shop);
         metal.box((a + b) / 2 - 0.62, 0.95, -1.78, (a + b) / 2 - 0.58, 1.75, -1.72);
         metal.box((a + b) / 2 + 0.58, 0.95, -1.78, (a + b) / 2 + 0.62, 1.75, -1.72);
+      } else if (gym && i >= gym[0] && i <= gym[1]) {
+        band.box(a, 0, -0.42, b, 0.07, -0.3, { skip: FACE.ny | FACE.nz | FACE.px | FACE.nx });
+        kit.window(a, 0.07, b, height - 0.32, -0.38, 2, CLEAR);
       } else {
         band.box(a, 0, -0.42, b, 0.28, -0.3, { skip: FACE.ny | FACE.nz | FACE.px | FACE.nx });
         kit.window(a, 0.28, b, height - 0.32, -0.38, 2, PANE.shop);
@@ -277,7 +295,7 @@ function groundFloor(kit: Kit, building: BuildingConfig, m: Massing): void {
     }
   };
 
-  kit.frame.at(x0, 0, 0, 0, () => run(building.entranceBay));
+  kit.frame.at(x0, 0, 0, 0, () => run(building.entranceBay, building.gym));
   kit.frame.at(x1, 0, -m.depth, Math.PI, () => run(bays - 1 - building.core[0]));
 
   const side = () => {
@@ -419,6 +437,7 @@ export function buildBuilding(building: BuildingConfig, options: BuildingOptions
     wall.box(c0, roof.y, -massing.depth + 0.6, c1, roof.y + 2.5, -massing.depth + 5.4, { skip: FACE.ny, seg: [3, 3, 2] });
     band.box(c0 - 0.3, roof.y + 2.5, -massing.depth + 0.3, c1 + 0.3, roof.y + 2.85, -massing.depth + 5.7);
   }
-  return { massing, parts: kit.parts };
+  const pots = options.simple ? [] : furnishBalconies(kit.parts.decor, building, massing, options.shell, ROOF_INDEX);
+  return { massing, parts: kit.parts, pots };
 }
 

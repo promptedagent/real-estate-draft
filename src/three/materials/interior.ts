@@ -14,7 +14,7 @@ import {
 } from 'three';
 import { FLOOR_SLOTS } from '../exterior/buildingGeometry.ts';
 import { INTERIOR, type InteriorPart } from '../interior/kit.ts';
-import { stage } from '../stage.ts';
+import { stage, SUN_COLOUR, SUN_POWER } from '../stage.ts';
 import { atmosphereUniforms, REFLECTION_GLSL, SKY_GLSL } from './atmosphere.ts';
 
 /** Twelve reads around the point soften the edge of the sun. Written out, because Direct3D warns about them in a loop. */
@@ -42,7 +42,7 @@ export const interiorUniforms = {
   uNightMap: { value: grey as Texture },
   uSunMap: { value: null as Texture | null },
   uSunMatrix: { value: new Matrix4() },
-  uSunLight: { value: new Color('#ffecd4').multiplyScalar(6.4 / Math.PI) },
+  uSunLight: { value: new Color(...SUN_COLOUR).multiplyScalar(SUN_POWER / Math.PI) },
   /** Surroundings captured in the current and the previous room. */
   uRoomA: { value: blankCube as unknown as Texture },
   uRoomB: { value: blankCube as unknown as Texture },
