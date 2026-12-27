@@ -68,7 +68,7 @@ function Lost() {
   return (
     <div className="lost" role="alert">
       <p>{t.fallback.lost}</p>
-      <button type="button" className="button" onClick={() => location.reload()}>
+      <button type="button" className="button" autoFocus onClick={() => location.reload()}>
         {t.fallback.reload}
       </button>
     </div>

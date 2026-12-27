@@ -154,6 +154,7 @@ async function desktop(browser) {
   await wait(900);
   check('intro is gone', (await page.$('.intro')) === null);
   await fold(t, 'hero');
+  check('no empty floor tip is shown before anything is pointed at', (await page.$eval('.tip', (el) => getComputedStyle(el).display)) === 'none');
   await t.shot('desktop-hero');
 
   // Turning the building behind the page
@@ -245,6 +246,13 @@ async function desktop(browser) {
   check('every camera view can be chosen', true);
   await t.click('.dock__row > .tool');
   await t.still();
+  const full = () => page.evaluate(() => document.fullscreenElement !== null);
+  await t.click(`button[aria-label="${copy.en.tools.fullscreen}"]`);
+  await wait(500);
+  const entered = await full();
+  await t.click(`button[aria-label="${copy.en.tools.exitFullscreen}"]`);
+  await wait(500);
+  check('the fullscreen button opens and closes the full screen', entered && !(await full()));
 
   // Every floor: from the rail, with the right homes behind it
   for (const [i, floor] of [...mainBuilding.floors].reverse().entries()) {
@@ -396,7 +404,37 @@ async function laptop(browser) {
   await t.page.keyboard.press('Escape');
   await t.still();
   check('Escape leaves the tour', (await t.state()).view === 'explore');
+  await t.page.keyboard.press('Escape');
+  await t.still();
+
+  // The whole way in without a mouse
+  await t.page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.activeElement.blur(); });
+  const tabTo = async (selector, max = 60) => {
+    for (let i = 0; i < max; i++) {
+      await t.page.keyboard.press('Tab');
+      if (await t.page.evaluate((s) => document.activeElement.matches(s), selector)) return true;
+    }
+    throw new Error(`Tab never reaches ${selector}`);
+  };
+  await tabTo('.hero .button');
+  check('the focused button is outlined', (await t.page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)) !== 'none');
+  await t.page.keyboard.press('Enter');
+  await t.still();
+  await tabTo(`.rail li:nth-last-child(${tour.level + 1}) .storey`);
+  await t.page.keyboard.press('Enter');
+  await t.still();
+  await tabTo('.home');
+  await t.page.keyboard.press('Enter');
+  await t.still();
+  await tabTo('.unit__actions .button');
+  await t.page.keyboard.press('Enter');
+  await t.still();
+  check('the keyboard alone leads from the page into the apartment', (await t.state()).view === 'tour');
   clean(t, 'laptop');
+
+  await t.page.evaluate(() => window.__gl.getContext().getExtension('WEBGL_lose_context').loseContext());
+  await wait(600);
+  check('a lost graphics context is explained and offers a reload', (await t.text('.lost p')) === copy.en.fallback.lost && (await t.page.evaluate(() => document.activeElement.matches('.lost .button'))));
   await t.page.close();
 }
 
