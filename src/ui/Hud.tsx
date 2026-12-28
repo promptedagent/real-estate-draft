@@ -393,7 +393,7 @@ export default function Hud() {
   // The card of a tapped storey stays open, and nothing covers the storey it speaks of.
   const tapped = useApp((s) => touch && s.hoverLevel !== null && s.hoverLevel !== tour.level);
   const compact = useCompact();
-  if (!introDone) return null;
+  if (!introDone) return <div className="tip tip--first" aria-hidden="true" />;
   return (
     <>
       <div className="pins">

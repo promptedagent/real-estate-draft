@@ -1,7 +1,9 @@
 /* Scene behind the page */
+/* As wide as the window, below the scrollbar too. That one disappears in the explorer, and a new size would stop the picture just when the flight begins. */
 .scene {
   position: fixed;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: 100vw;
   user-select: none;
   -webkit-touch-callout: none;
   opacity: 0;
@@ -749,12 +751,15 @@ span.planner__room {
     width: 100%;
   }
 
-  /* Long names take two lines, so that they fit between bed and wardrobe */
   .planner__room {
-    justify-content: center;
-    max-width: 6.25rem;
     padding-inline: var(--space-xs);
     font-size: var(--text-sm);
+  }
+
+  /* The longer Turkish names take two lines, so that they fit between bed and wardrobe */
+  :lang(tr) .planner__room {
+    justify-content: center;
+    max-width: 6.25rem;
     line-height: 1.2;
     text-align: center;
     white-space: normal;

@@ -573,6 +573,15 @@
   outline-offset: 1px;
 }
 
+/* The first plate with a soft shadow costs the browser a tenth of a second. Drawn unseen while the model loads, it does not stop the first flight. */
+.tip--first {
+  width: 4rem;
+  min-width: 0;
+  height: 4rem;
+  opacity: 0.01;
+  visibility: visible;
+}
+
 .tip--card {
   inset: auto var(--edge) var(--edge);
   grid-template-columns: minmax(0, 1fr) auto;

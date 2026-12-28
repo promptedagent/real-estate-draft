@@ -236,8 +236,17 @@ button {
   background: var(--color-lit);
 }
 
+/* A plain area: for the first gradient in a label the browser stops the picture for a fifth of a second. */
 .window[data-status='reserved'] {
-  background: linear-gradient(to top, var(--color-held) 50%, transparent 50%);
+  position: relative;
+  background: none;
+}
+
+.window[data-status='reserved']::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0;
+  background: var(--color-held);
 }
 
 .window[data-status='sold'] {
